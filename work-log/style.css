@@ -73,6 +73,7 @@ kbd { background: #eee; border: 1px solid #ccc; border-bottom-width: 2px; border
 /* inline editing */
 .table-wrap { overflow-x: auto; }
 #record-table { min-width: 900px; }
+#record-table.filtering th:first-child, #record-table.filtering td[data-field="date"] { display: none; }
 td.editable { cursor: cell; }
 td.editable:hover { background: #f0f4ff; box-shadow: inset 0 0 0 1px var(--accent); }
 tr.editing td.editable { background: #fff7e6; }

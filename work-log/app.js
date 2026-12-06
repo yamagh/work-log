@@ -79,6 +79,9 @@ function filteredRecords() {
 }
 
 function sortedRecords() {
+  if (filterDate) {
+    return [...filteredRecords()].sort((a, b) => (parseTime(a.start) ?? Infinity) - (parseTime(b.start) ?? Infinity));
+  }
   return [...filteredRecords()].sort((a, b) => b.date.localeCompare(a.date) || (parseTime(b.start) ?? 0) - (parseTime(a.start) ?? 0));
 }
 
@@ -90,6 +93,7 @@ function renderList() {
   $('list-count').textContent = filterDate ? `(${sorted.length}件 / ${total}件)` : `(${sorted.length}件)`;
   $('filter-date').value = filterDate;
   $('btn-filter-clear').hidden = !filterDate;
+  $('record-table').classList.toggle('filtering', !!filterDate);
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
   if (page > totalPages) page = totalPages;
