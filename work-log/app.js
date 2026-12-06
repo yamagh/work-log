@@ -397,32 +397,7 @@ function renderAggregation() {
       <div class="bar-value">${fmtDuration(v)}</div>
     </div>`).join('') || '<p class="footer-note">該当する記録がありません</p>';
 
-  const bd = $('agg-breakdown');
-  bd.innerHTML = '';
-  for (const lv of LEVELS) {
-    const byVal = new Map();
-    const cnt = new Map();
-    for (const r of inRange) {
-      const d = durationMin(r);
-      if (d == null) continue;
-      const key = r[lv] || '(未設定)';
-      byVal.set(key, (byVal.get(key) || 0) + d);
-      cnt.set(key, (cnt.get(key) || 0) + 1);
-    }
-    if (!byVal.size) continue;
-    const h3 = document.createElement('h3');
-    h3.textContent = lv.toUpperCase();
-    bd.appendChild(h3);
-    const t = document.createElement('table');
-    t.innerHTML = '<thead><tr><th>値</th><th>合計時間</th><th>件数</th></tr></thead><tbody></tbody>';
-    const tb = t.querySelector('tbody');
-    for (const [k, v] of [...byVal.entries()].sort((a, b) => b[1] - a[1])) {
-      const tr = document.createElement('tr');
-      tr.innerHTML = `<td>${escapeHtml(k)}</td><td>${fmtDuration(v)}</td><td>${cnt.get(k)}</td>`;
-      tb.appendChild(tr);
-    }
-    bd.appendChild(t);
-  }
+
 }
 
 function setTableWide(v) {
