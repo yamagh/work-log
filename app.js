@@ -491,71 +491,16 @@ function renderTrend(start, end, inRange, avgPerDay = 0, baseline = 0) {
   const el = $('agg-trend');
   el.innerHTML = '';
   const raw = Aggregate.trendBuckets(inRange, start, end, aggPeriod);
-  const today = todayStr();
-  // 未来の日付は 1日あたり平均（平日のみ、土日は作業なし）を予測として加算
-  const withPred = raw.map(b => {
-    let pred = 0;
-    if (aggPeriod !== 'day' && b.key > today && avgPerDay > 0) {
-      const wd = new Date(b.key + 'T00:00:00').getDay();
-      if (wd !== 0 && wd !== 6) pred = avgPerDay;
-    }
-    return { ...b, actual: b.minutes, pred, minutes: b.minutes + pred };
-  });
-  let run = baseline;
-  const buckets = withPred.map(b => { run += b.minutes; return { ...b, cumulative: run }; });
-  const max = buckets.length ? buckets[buckets.length - 1].cumulative : 0;
-  if (max <= 0) {
+  const { empty, svg, notes } = Trend.buildTrend({ raw, period: aggPeriod, today: todayStr(), avgPerDay, baseline });
+  if (empty) {
     el.innerHTML = '<p class="footer-note">該当する記録がありません</p>';
     return;
   }
-
-  const W = 760, H = 200, padL = 52, padR = 12, padT = 14, padB = 28;
-  const plotW = W - padL - padR, plotH = H - padT - padB;
-  const n = buckets.length;
-  const slot = plotW / n;
-
-  // y ticks: 4 gridlines
-  const niceMax = (() => {
-    const step = [60, 120, 180, 240, 360, 480, 720, 960, 1440, 2160, 2880].find(x => x >= max) || Math.ceil(max / 60) * 60;
-    return step;
-  })();
-  const ticks = [0, 1, 2, 3, 4].map(i => Math.round(niceMax * i / 4));
-
-  const x = i => padL + slot * i + slot / 2;
-  const y = m => padT + plotH - (m / niceMax) * plotH;
-  const labelEvery = Math.ceil(n / 12);
-
-  let svg = `<svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="合計時間の推移（累計）">`;
-  for (const t of ticks) {
-    svg += `<line x1="${padL}" y1="${y(t)}" x2="${W - padR}" y2="${y(t)}" class="trend-grid"/>`;
-    svg += `<text x="${padL - 6}" y="${y(t) + 3.5}" class="trend-tick" text-anchor="end">${t === 0 ? '0' : fmtDuration(t)}</text>`;
-  }
-
-  // area + line
-  const pts = buckets.map((b, i) => `${x(i).toFixed(1)},${y(b.cumulative).toFixed(1)}`);
-  const areaPath = `M ${x(0).toFixed(1)},${y(0).toFixed(1)} L ${pts.join(' L ')} L ${x(n - 1).toFixed(1)},${y(0).toFixed(1)} Z`;
-  svg += `<path d="${areaPath}" class="trend-area"/>`;
-  svg += `<polyline points="${pts.join(' ')}" class="trend-line"/>`;
-  for (let i = 0; i < n; i++) {
-    const b = buckets[i];
-    const predNote = b.pred > 0 ? `（予測 ${fmtDuration(b.pred)} を含む）` : '';
-    svg += `<circle cx="${x(i).toFixed(1)}" cy="${y(b.cumulative).toFixed(1)}" r="3.5" class="trend-dot${b.pred > 0 ? ' trend-dot-pred' : ''}"><title>${escapeHtml(b.label)}: 当日 ${fmtDuration(b.minutes)}${predNote} / 累計 ${fmtDuration(b.cumulative)}</title></circle>`;
-    if (i % labelEvery === 0 || i === n - 1) {
-      svg += `<text x="${x(i).toFixed(1)}" y="${H - 8}" class="trend-label" text-anchor="middle">${escapeHtml(b.label)}</text>`;
-    }
-  }
-  svg += '</svg>';
   el.innerHTML = svg;
-  if (baseline > 0) {
+  for (const text of notes) {
     const note = document.createElement('p');
     note.className = 'trend-note';
-    note.textContent = `※ この週の前の週までの作業時間（${fmtDuration(baseline)}）を累計の基準に加算`;
-    el.appendChild(note);
-  }
-  if (buckets.some(b => b.pred > 0)) {
-    const note = document.createElement('p');
-    note.className = 'trend-note';
-    note.textContent = '※ 未来の日付は1日あたり平均を予測として加算（土日は作業なし）';
+    note.textContent = text;
     el.appendChild(note);
   }
 }
