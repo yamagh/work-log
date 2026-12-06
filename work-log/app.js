@@ -54,6 +54,8 @@ let selectedId = null;
 let editing = null; // { id, field }
 let aggPeriod = 'week';
 let filterDate = ''; // '' = 全期間
+let page = 1;
+const PAGE_SIZE = 20;
 let aggAnchor = todayStr();
 
 function load() {
@@ -88,9 +90,18 @@ function renderList() {
   $('list-count').textContent = filterDate ? `(${sorted.length}件 / ${total}件)` : `(${sorted.length}件)`;
   $('filter-date').value = filterDate;
   $('btn-filter-clear').hidden = !filterDate;
-  $('list-empty').hidden = sorted.length > 0;
 
-  for (const r of sorted) {
+  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  if (page > totalPages) page = totalPages;
+  if (page < 1) page = 1;
+  const paged = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  $('list-empty').hidden = sorted.length > 0;
+  $('page-info').textContent = sorted.length ? `ページ ${page} / ${totalPages}（全${sorted.length}件）` : '';
+  $('btn-page-prev').disabled = page <= 1;
+  $('btn-page-next').disabled = page >= totalPages;
+
+  for (const r of paged) {
     const tr = document.createElement('tr');
     tr.dataset.id = r.id;
     if (r.id === selectedId) tr.classList.add('selected');
@@ -343,6 +354,7 @@ function newRecord() {
   records.push(rec);
   save();
   selectedId = rec.id;
+  page = 1;
   editing = { id: rec.id, field: 'title' };
   render();
   const row = document.querySelector(`#record-tbody tr[data-id="${rec.id}"]`);
@@ -358,6 +370,7 @@ function duplicateRecord(id) {
   records.push(copy);
   save();
   selectedId = copy.id;
+  page = 1;
   editing = { id: copy.id, field: 'start' };
   render();
   const row = document.querySelector(`#record-tbody tr[data-id="${copy.id}"]`);
@@ -423,8 +436,10 @@ $('btn-help').addEventListener('click', () => $('help-modal').hidden = false);
 $('btn-help-close').addEventListener('click', () => $('help-modal').hidden = true);
 $('agg-period').addEventListener('change', e => { aggPeriod = e.target.value; renderAggregation(); });
 $('agg-anchor').addEventListener('change', e => { aggAnchor = e.target.value || todayStr(); renderAggregation(); });
-$('filter-date').addEventListener('change', e => { filterDate = e.target.value || ''; selectedId = null; renderList(); });
-$('btn-filter-clear').addEventListener('click', () => { filterDate = ''; selectedId = null; renderList(); });
+$('filter-date').addEventListener('change', e => { filterDate = e.target.value || ''; selectedId = null; page = 1; renderList(); });
+$('btn-filter-clear').addEventListener('click', () => { filterDate = ''; selectedId = null; page = 1; renderList(); });
+$('btn-page-prev').addEventListener('click', () => { if (page > 1) { page--; renderList(); } });
+$('btn-page-next').addEventListener('click', () => { page++; renderList(); });
 
 function isTypingTarget(e) {
   const t = e.target;
@@ -451,6 +466,7 @@ document.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown') idx = idx < 0 ? 0 : Math.min(idx + 1, sorted.length - 1);
     else idx = idx < 0 ? 0 : Math.max(idx - 1, 0);
     selectedId = sorted[idx].id;
+    page = Math.floor(idx / PAGE_SIZE) + 1;
     renderList();
     const row = document.querySelector(`#record-tbody tr[data-id="${selectedId}"]`);
     if (row) row.scrollIntoView({ block: 'nearest' });
@@ -471,16 +487,19 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'n' || e.key === 'N') && !mod) { newRecord(); return; }
   if ((e.key === 'd' || e.key === 'D') && !mod) { if (selectedId) duplicateRecord(selectedId); return; }
   if (e.key === 'f' || e.key === 'F') { $('filter-date').focus(); $('filter-date').select?.(); return; }
-  if (e.key === 't' || e.key === 'T') { filterDate = todayStr(); selectedId = null; renderList(); return; }
-  if (e.key === 'c' || e.key === 'C') { filterDate = ''; selectedId = null; renderList(); return; }
+  if (e.key === 't' || e.key === 'T') { filterDate = todayStr(); selectedId = null; page = 1; renderList(); return; }
+  if (e.key === 'c' || e.key === 'C') { filterDate = ''; selectedId = null; page = 1; renderList(); return; }
   if (e.key === '[' || e.key === ']') {
     e.preventDefault();
     const base = filterDate || todayStr();
     filterDate = shiftDate(base, e.key === '[' ? -1 : 1);
     selectedId = null;
+    page = 1;
     renderList();
     return;
   }
+  if (e.key === '<' || e.key === ',' || e.key === 'PageUp') { e.preventDefault(); if (page > 1) { page--; renderList(); } return; }
+  if (e.key === '>' || e.key === '.' || e.key === 'PageDown') { e.preventDefault(); page++; renderList(); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') {
     if (selectedId) { e.preventDefault(); deleteRecord(selectedId); }
     return;

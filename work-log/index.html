@@ -34,6 +34,11 @@
     </table>
   </div>
   <p id="list-empty" hidden>記録がありません</p>
+  <div id="pagination">
+    <button id="btn-page-prev" type="button">← 前へ</button>
+    <span id="page-info"></span>
+    <button id="btn-page-next" type="button">次へ →</button>
+  </div>
 </section>
 
 <section id="agg-section">
@@ -70,6 +75,7 @@
       <li><kbd>[</kbd><kbd>]</kbd> フィルター日付を前日・翌日に</li>
       <li><kbd>T</kbd> フィルターを今日に設定</li>
       <li><kbd>C</kbd> フィルター解除</li>
+      <li><kbd>&lt;</kbd><kbd>&gt;</kbd> 前後のページへ</li>
       <li><kbd>?</kbd> ヘルプ表示</li>
     </ul>
     <button id="btn-help-close">閉じる</button>
