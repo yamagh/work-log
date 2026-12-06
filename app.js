@@ -96,7 +96,7 @@ function sortedRecords() {
 
 function renderHeader() {
   const colgroup = $('record-colgroup');
-  colgroup.innerHTML = '<col class="col-date" style="width:100px"><col style="width:50px"><col style="width:50px"><col style="width:80px"><col><col>';
+  colgroup.innerHTML = '<col class="col-date" style="width:110px"><col style="width:70px"><col style="width:70px"><col style="width:90px"><col><col>';
   const thead = $('record-thead');
   thead.innerHTML = '<tr><th>Date</th><th>Start</th><th>End</th><th>時間</th><th>L1〜L5</th><th>Title / Note</th></tr>';
 }
@@ -135,8 +135,8 @@ function renderList() {
     const durClass = dur != null && dur < 0 ? 'negative' : '';
 
     const tdDate = tdEditable(r, 'date', r.date || '');
-    const tdStart = tdEditable(r, 'start', r.start ? fmtTime(parseTime(r.start)) : '');
-    const tdEnd = tdEditable(r, 'end', r.end ? fmtTime(parseTime(r.end)) : '');
+    const tdStart = tdEditable(r, 'start', r.start ? fmtTimeColon(parseTime(r.start)) : '');
+    const tdEnd = tdEditable(r, 'end', r.end ? fmtTimeColon(parseTime(r.end)) : '');
     const tdDur = document.createElement('td');
     tdDur.innerHTML = `<span class="${durClass}">${durText}</span>`;
 
