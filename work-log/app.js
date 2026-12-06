@@ -259,10 +259,6 @@ function commitEdit(rec, field, raw) {
       return;
     }
     rec[field] = parsed == null ? '' : fmtTime(parsed);
-  } else if (field === 'title' && !value) {
-    alert('Title は必須です');
-    refocusEditor(rec.id, field);
-    return;
   } else {
     rec[field] = value;
   }
@@ -385,10 +381,11 @@ function newRecord() {
   save();
   selectedId = rec.id;
   page = 1;
-  editing = { id: rec.id, field: 'title' };
+  const initialField = startInit ? 'end' : 'start';
+  editing = { id: rec.id, field: initialField };
   render();
   const row = document.querySelector(`#record-tbody tr[data-id="${rec.id}"]`);
-  const cell = row && row.querySelector('td[data-field="title"] input');
+  const cell = row && row.querySelector(`td[data-field="${initialField}"] input`);
   if (cell) cell.focus();
   row && row.scrollIntoView({ block: 'nearest' });
 }
@@ -440,7 +437,7 @@ function importJson(file) {
       if (!Array.isArray(arr)) throw new Error('records が見つかりません');
       const map = new Map(records.map(r => [r.id, r]));
       for (const r of arr) {
-        if (!r || !r.date || !r.title) continue;
+        if (!r || !r.date) continue;
         map.set(r.id || uid(), { ...r, id: r.id || uid() });
       }
       records = [...map.values()];
