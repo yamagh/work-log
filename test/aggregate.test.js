@@ -88,3 +88,26 @@ test('trendBuckets: per-hour buckets for day period', () => {
   assert.strictEqual(rows[10].minutes, 30);
   assert.strictEqual(rows.reduce((a, r) => a + r.minutes, 0), 90);
 });
+
+test('overlappingIds flags records whose ranges intersect on the same date', () => {
+  const recs = [
+    rec('2026-11-09', '0900', '1100', { id: 'a' }),
+    rec('2026-11-09', '1000', '1200', { id: 'b' }),
+    rec('2026-11-09', '1200', '1300', { id: 'c' }), // touches b at 1200, no overlap
+    rec('2026-11-10', '0900', '1200', { id: 'd' }), // different date
+    rec('2026-11-09', '1400', '1500', { id: 'e' }),
+  ];
+  const ids = Aggregate.overlappingIds(recs);
+  assert.deepStrictEqual([...ids].sort(), ['a', 'b']);
+});
+
+test('overlappingIds ignores invalid records', () => {
+  const recs = [
+    rec('2026-11-09', '', '', { id: 'a' }),
+    rec('2026-11-09', '1200', '0900', { id: 'b' }),
+    rec('2026-11-09', '0900', '2400', { id: 'c' }),
+    rec('2026-11-09', '1000', '1100', { id: 'd' }),
+  ];
+  const ids = Aggregate.overlappingIds(recs);
+  assert.deepStrictEqual([...ids].sort(), ['c', 'd']);
+});

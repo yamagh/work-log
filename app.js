@@ -114,6 +114,15 @@ function renderList() {
   $('btn-filter-clear').hidden = !filterDate;
   $('record-table').classList.toggle('filtering', !!filterDate && !searchQuery);
 
+  const overlapIds = Aggregate.overlappingIds(sorted);
+  const banner = $('overlap-banner');
+  if (overlapIds.size > 0) {
+    banner.hidden = false;
+    banner.textContent = `⚠ 時間が重複する記録が ${overlapIds.size} 件あります`;
+  } else {
+    banner.hidden = true;
+  }
+
   const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
   if (page > totalPages) page = totalPages;
   if (page < 1) page = 1;
@@ -129,6 +138,7 @@ function renderList() {
     tr.dataset.id = r.id;
     if (r.id === selectedId) tr.classList.add('selected');
     if (editing && editing.id === r.id) tr.classList.add('editing');
+    if (overlapIds.has(r.id)) tr.classList.add('overlap');
 
     const dur = durationMin(r);
     const durText = dur == null ? '—' : fmtDuration(dur);
