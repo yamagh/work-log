@@ -71,7 +71,6 @@ let filterDate = ''; // '' = 全期間
 let page = 1;
 const PAGE_SIZE = 20;
 let tableWide = localStorage.getItem('work-log-table-wide') === '1';
-let aggAnchor = todayStr();
 
 function load() {
   try {
@@ -301,8 +300,8 @@ function periodRange(period, anchor) {
 }
 
 function renderAggregation() {
-  const { start, end } = periodRange(aggPeriod, aggAnchor);
-  $('agg-anchor').value = aggAnchor;
+  const anchor = filterDate || todayStr();
+  const { start, end } = periodRange(aggPeriod, anchor);
   $('agg-period').value = aggPeriod;
   $('agg-range').textContent = `${fmtDateLabel(start)} 〜 ${fmtDateLabel(end)}`;
 
@@ -315,7 +314,7 @@ function renderAggregation() {
     if (d < 0) bad++;
     totalMin += d;
   }
-  $('agg-total').innerHTML = `${fmtDuration(totalMin)} <small>合計 / ${count}件</small>${bad ? ` <small class="negative">(${bad}件は終了<開始)</small>` : ''}`;
+  $('agg-total').innerHTML = `${fmtDuration(totalMin)} <small>${count}件</small>${bad ? ` <small class="negative">(${bad}件は終了<開始)</small>` : ''}`;
 
   const byL1 = new Map();
   for (const r of inRange) {
@@ -468,10 +467,10 @@ $('file-import').addEventListener('change', e => {
 });
 $('btn-help').addEventListener('click', () => $('help-modal').hidden = false);
 $('btn-help-close').addEventListener('click', () => $('help-modal').hidden = true);
+$('help-modal').addEventListener('click', e => { if (e.target === $('help-modal')) $('help-modal').hidden = true; });
 $('agg-period').addEventListener('change', e => { aggPeriod = e.target.value; renderAggregation(); });
-$('agg-anchor').addEventListener('change', e => { aggAnchor = e.target.value || todayStr(); renderAggregation(); });
-$('filter-date').addEventListener('change', e => { filterDate = e.target.value || ''; selectedId = null; page = 1; renderList(); });
-$('btn-filter-clear').addEventListener('click', () => { filterDate = ''; selectedId = null; page = 1; renderList(); });
+$('filter-date').addEventListener('change', e => { filterDate = e.target.value || ''; selectedId = null; page = 1; render(); });
+$('btn-filter-clear').addEventListener('click', () => { filterDate = ''; selectedId = null; page = 1; render(); });
 $('btn-page-prev').addEventListener('click', () => { if (page > 1) { page--; renderList(); } });
 $('btn-page-next').addEventListener('click', () => { page++; renderList(); });
 
@@ -521,15 +520,15 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'n' || e.key === 'N') && !mod) { newRecord(); return; }
   if ((e.key === 'd' || e.key === 'D') && !mod) { if (selectedId) duplicateRecord(selectedId); return; }
   if (e.key === 'f' || e.key === 'F') { $('filter-date').focus(); $('filter-date').select?.(); return; }
-  if (e.key === 't' || e.key === 'T') { filterDate = todayStr(); selectedId = null; page = 1; renderList(); return; }
-  if (e.key === 'c' || e.key === 'C') { filterDate = ''; selectedId = null; page = 1; renderList(); return; }
+  if (e.key === 't' || e.key === 'T') { filterDate = todayStr(); selectedId = null; page = 1; render(); return; }
+  if (e.key === 'c' || e.key === 'C') { filterDate = ''; selectedId = null; page = 1; render(); return; }
   if (e.key === '[' || e.key === ']') {
     e.preventDefault();
     const base = filterDate || todayStr();
     filterDate = shiftDate(base, e.key === '[' ? -1 : 1);
     selectedId = null;
     page = 1;
-    renderList();
+    render();
     return;
   }
   if (e.key === '<' || e.key === ',' || e.key === 'PageUp') { e.preventDefault(); if (page > 1) { page--; renderList(); } return; }
