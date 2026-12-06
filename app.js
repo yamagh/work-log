@@ -41,7 +41,6 @@ function colorForValue(lv, value) {
   return `hsl(${hue}, 68%, 52%)`;
 }
 
-const toStr = Time.toStr;
 
 // ---------- state ----------
 const parseTimeFull = s => Time.parseTime(s, { allowEndOfDay: true });
@@ -216,7 +215,7 @@ function moveToNextCell(rec, field, backwards) {
   }
 }
 
-function durationMin(r) { return Time.durationMin(r.start, r.end); }
+const durationMin = Aggregate.durationOf;
 
 function commitEdit(rec, field, raw) {
   const value = field === 'date' ? raw : raw.trim();
@@ -270,14 +269,7 @@ function renderAggregation() {
   $('agg-range').textContent = `${fmtDateLabel(start)} 〜 ${fmtDateLabel(end)}`;
 
   const inRange = records.filter(r => r.date >= start && r.date <= end);
-  let totalMin = 0, count = 0, bad = 0;
-  for (const r of inRange) {
-    const d = durationMin(r);
-    if (d == null) continue;
-    count++;
-    if (d < 0) bad++;
-    totalMin += d;
-  }
+  const { totalMin, count, bad } = Aggregate.totals(inRange);
   $('agg-total').innerHTML = `${fmtDuration(totalMin)} <small>${count}件</small>${bad ? ` <small class="negative">(${bad}件は終了<開始)</small>` : ''}`;
 
   const lvIdx = LEVELS.indexOf(colorLevel);
@@ -287,21 +279,10 @@ function renderAggregation() {
     if (!validLevels.has(lv)) expanded.delete(k);
   }
 
-  const byDuration = (recs, level) => {
-    const m = new Map();
-    for (const r of recs) {
-      const d = durationMin(r);
-      if (d == null) continue;
-      const key = r[level] || '(未分類)';
-      m.set(key, (m.get(key) || 0) + d);
-    }
-    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
-  };
-
   const renderTreeLevel = (level, recs, depth) => {
     const idx = LEVELS.indexOf(level);
     const nextLevel = LEVELS[idx + 1] || null;
-    const rows = byDuration(recs, level);
+    const rows = Aggregate.byDuration(recs, level);
     if (!rows.length) return '';
     const max = Math.max(...rows.map(x => x[1]), 1);
     let html = '';
@@ -363,8 +344,8 @@ function render() {
 function renderDaySummary(inRange) {
   const el = $('agg-day-summary');
   el.innerHTML = '';
-  const days = [...new Set(inRange.map(r => r.date))].sort();
-  if (!days.length) {
+  const rows = Aggregate.daySummary(inRange);
+  if (!rows.length) {
     el.innerHTML = '<p class="footer-note">該当する記録がありません</p>';
     return;
   }
@@ -372,18 +353,13 @@ function renderDaySummary(inRange) {
   table.className = 'day-summary-table';
   table.innerHTML = '<thead><tr><th>日付</th><th>START</th><th>END</th><th>合計時間</th><th>タイトル</th></tr></thead><tbody></tbody>';
   const tb = table.querySelector('tbody');
-  for (const day of days) {
-    const recs = inRange.filter(r => r.date === day);
-    const starts = recs.map(r => parseTime(r.start)).filter(v => v != null);
-    const ends = recs.map(r => parseTime(r.end)).filter(v => v != null);
-    const total = recs.reduce((a, r) => a + (durationMin(r) ?? 0), 0);
-    const titles = recs.map(r => r.title || '(無題)').join(' / ');
+  for (const row of rows) {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td class="ds-date">${day} (${Time.dayOfWeek(day)})</td>` +
-      `<td class="ds-time">${starts.length ? fmtTimeColon(Math.min(...starts)) : '—'}</td>` +
-      `<td class="ds-time">${ends.length ? fmtTimeColon(Math.max(...ends)) : '—'}</td>` +
-      `<td class="ds-total">${fmtDuration(total)}</td>` +
-      `<td class="ds-titles" title="${escapeHtml(titles)}">${escapeHtml(titles)}</td>`;
+    tr.innerHTML = `<td class="ds-date">${row.day} (${Time.dayOfWeek(row.day)})</td>` +
+      `<td class="ds-time">${row.start != null ? fmtTimeColon(row.start) : '—'}</td>` +
+      `<td class="ds-time">${row.end != null ? fmtTimeColon(row.end) : '—'}</td>` +
+      `<td class="ds-total">${fmtDuration(row.total)}</td>` +
+      `<td class="ds-titles" title="${escapeHtml(row.titles)}">${escapeHtml(row.titles)}</td>`;
     tb.appendChild(tr);
   }
   el.appendChild(table);
@@ -397,11 +373,8 @@ function renderGantt(start, end, inRange) {
   const pct = t => ((t - range.start) / span * 100);
 
   // axis labels: every 60 min (hourly); gridlines: every 15 min
-  const axisTicks = [];
-  for (let t = Math.ceil(range.start / 60) * 60; t < range.end; t += 60) axisTicks.push(t);
-  axisTicks.push(range.end);
-  const gridTicks = [];
-  for (let t = Math.ceil(range.start / 15) * 15; t < range.end; t += 15) gridTicks.push(t);
+  const axisTicks = Aggregate.axisTicks(range);
+  const gridTicks = Aggregate.gridTicks(range);
 
   // axis header
   const axis = document.createElement('div');
@@ -409,10 +382,7 @@ function renderGantt(start, end, inRange) {
   axis.innerHTML = '<div class="gantt-label-spacer"></div><div class="gantt-axis-track">' + axisTicks.map(t => `<span style="left:${pct(t)}%">${fmtTimeColon(t)}</span>`).join('') + '</div>';
   el.appendChild(axis);
 
-  const days = [];
-  const d = new Date(start + 'T00:00:00');
-  const e = new Date(end + 'T00:00:00');
-  while (d <= e) { days.push(toStr(d)); d.setDate(d.getDate() + 1); }
+  const days = Aggregate.daysInRange(start, end);
 
   if (!inRange.length) {
     const note = document.createElement('p');
@@ -423,21 +393,8 @@ function renderGantt(start, end, inRange) {
   }
 
   for (const day of days) {
-    const recs = inRange.filter(r => r.date === day).map(r => ({ r, s: parseTime(r.start), e: parseTime(r.end) }))
-      .filter(x => x.s != null && x.e != null && x.e > x.s && x.e > range.start && x.s < range.end)
-      .map(x => ({ ...x, s: Math.max(x.s, range.start), e: Math.min(x.e, range.end) }))
-      .sort((a, b) => a.s - b.s);
-
-    // lane assignment (greedy)
-    const lanes = [];
-    for (const x of recs) {
-      let placed = false;
-      for (let i = 0; i < lanes.length; i++) {
-        if (lanes[i] <= x.s) { lanes[i] = x.e; x.lane = i; placed = true; break; }
-      }
-      if (!placed) { x.lane = lanes.length; lanes.push(x.e); }
-    }
-    const laneCount = Math.max(1, lanes.length);
+    const recs = Aggregate.ganttBars(inRange.filter(r => r.date === day), range);
+    const laneCount = Math.max(1, recs.reduce((m, x) => Math.max(m, x.lane + 1), 0));
 
     const row = document.createElement('div');
     row.className = 'gantt-row';
