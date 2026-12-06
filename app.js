@@ -1,6 +1,5 @@
 'use strict';
 
-const STORAGE_KEY = 'work-log-records-v1';
 const LEVELS = ['l1', 'l2', 'l3', 'l4', 'l5'];
 
 // 表示中のログが持つ最も深いレベル +1 までを表示対象にする（L5 は上限）
@@ -45,62 +44,24 @@ function colorForValue(lv, value) {
 const toStr = Time.toStr;
 
 // ---------- state ----------
+const parseTimeFull = s => Time.parseTime(s, { allowEndOfDay: true });
+
+function load() { return Store.loadRecords(localStorage); }
+function save() { Store.saveRecords(localStorage, records); }
+function savePrefs() { Store.savePrefs(localStorage, { aggPeriod, filterDate, colorLevel }); }
+function saveTimelineRange() { Store.saveTimelineRange(localStorage, timelineRange, Time.fmtTime); }
+
 let records = load();
 let selectedId = null;
 let editing = null; // { id, field }
-function loadAggPeriod() {
-  const v = localStorage.getItem('work-log-agg-period');
-  return ['day', 'week', 'month'].includes(v) ? v : 'week';
-}
-function loadFilterDate() {
-  const v = localStorage.getItem('work-log-filter-date');
-  return /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '';
-}
-function savePrefs() {
-  localStorage.setItem('work-log-agg-period', aggPeriod);
-  localStorage.setItem('work-log-filter-date', filterDate);
-  localStorage.setItem('work-log-color-level', colorLevel);
-}
-let aggPeriod = loadAggPeriod();
-function loadColorLevel() {
-  const v = localStorage.getItem('work-log-color-level');
-  return LEVELS.includes(v) ? v : 'l1';
-}
-let colorLevel = loadColorLevel();
+let aggPeriod = Store.loadAggPeriod(localStorage);
+let colorLevel = Store.loadColorLevel(localStorage, LEVELS);
 let expanded = new Set(); // ツリー表示で展開中のノードキー `level:value`
-let filterDate = loadFilterDate(); // '' = 全期間
+let filterDate = Store.loadFilterDate(localStorage); // '' = 全期間
 let page = 1;
 const PAGE_SIZE = 20;
-let tableWide = localStorage.getItem('work-log-table-wide') === '1';
-const TIMELINE_KEY = 'work-log-timeline-range';
-
-const parseTimeFull = s => Time.parseTime(s, { allowEndOfDay: true });
-function loadTimelineRange() {
-  try {
-    const raw = localStorage.getItem(TIMELINE_KEY);
-    if (!raw) return { start: 0, end: 1440 };
-    const d = JSON.parse(raw);
-    const st = parseTimeFull(d.start), en = parseTimeFull(d.end);
-    if (st == null || en == null || st >= en) return { start: 0, end: 1440 };
-    return { start: st, end: en };
-  } catch { return { start: 0, end: 1440 }; }
-}
-let timelineRange = loadTimelineRange();
-function saveTimelineRange() {
-  localStorage.setItem(TIMELINE_KEY, JSON.stringify({ start: fmtTime(timelineRange.start), end: fmtTime(timelineRange.end) }));
-}
-
-function load() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const data = JSON.parse(raw);
-    return Array.isArray(data) ? data : (data.records || []);
-  } catch { return []; }
-}
-function save() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-}
+let tableWide = Store.loadTableWide(localStorage);
+let timelineRange = Store.loadTimelineRange(localStorage, parseTimeFull);
 
 // ---------- DOM ----------
 const $ = id => document.getElementById(id);
@@ -385,7 +346,7 @@ function renderAggregation() {
 
 function setTableWide(v) {
   tableWide = v;
-  localStorage.setItem('work-log-table-wide', v ? '1' : '0');
+  Store.saveTableWide(localStorage, v);
   $('list-section').classList.toggle('wide', v);
 }
 
