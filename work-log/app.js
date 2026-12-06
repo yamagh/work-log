@@ -100,6 +100,7 @@ function loadColorLevel() {
   return LEVELS.includes(v) ? v : 'l1';
 }
 let colorLevel = loadColorLevel();
+let expanded = new Set(); // ツリー表示で展開中のノードキー `level:value`
 let filterDate = loadFilterDate(); // '' = 全期間
 let page = 1;
 const PAGE_SIZE = 20;
@@ -377,26 +378,67 @@ function renderAggregation() {
   }
   $('agg-total').innerHTML = `${fmtDuration(totalMin)} <small>${count}件</small>${bad ? ` <small class="negative">(${bad}件は終了<開始)</small>` : ''}`;
 
-  const byLevel = new Map();
-  for (const r of inRange) {
-    const d = durationMin(r);
-    if (d == null) continue;
-    const key = r[colorLevel] || '(未分類)';
-    byLevel.set(key, (byLevel.get(key) || 0) + d);
+  const lvIdx = LEVELS.indexOf(colorLevel);
+  const validLevels = new Set(LEVELS.slice(lvIdx));
+  for (const k of [...expanded]) {
+    const lv = k.split(':')[0];
+    if (!validLevels.has(lv)) expanded.delete(k);
   }
+
+  const byDuration = (recs, level) => {
+    const m = new Map();
+    for (const r of recs) {
+      const d = durationMin(r);
+      if (d == null) continue;
+      const key = r[level] || '(未分類)';
+      m.set(key, (m.get(key) || 0) + d);
+    }
+    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  };
+
+  const renderTreeLevel = (level, recs, depth) => {
+    const idx = LEVELS.indexOf(level);
+    const nextLevel = LEVELS[idx + 1] || null;
+    const rows = byDuration(recs, level);
+    if (!rows.length) return '';
+    const max = Math.max(...rows.map(x => x[1]), 1);
+    let html = '';
+    for (const [k, v] of rows) {
+      const nodeKey = `${level}:${k}`;
+      const isOpen = expanded.has(nodeKey);
+      const canDrill = !!nextLevel;
+      html += `
+      <div class="bar-row${canDrill ? ' drillable' : ''}" data-key="${escapeHtml(nodeKey)}" data-depth="${depth}" style="padding-left:${depth * 28}px">
+        <span class="tree-toggle">${canDrill ? (isOpen ? '▾' : '▸') : '·'}</span>
+        <div class="bar-label" title="${escapeHtml(k)}">${escapeHtml(k)}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.max(2, v / max * 100)}%;background:${colorForValue(level, k)}"></div></div>
+        <div class="bar-value">${fmtDuration(v)}</div>
+      </div>`;
+      if (canDrill && isOpen) {
+        const childRecs = recs.filter(r => (r[level] || '(未分類)') === k);
+        html += `<div class="tree-children">${renderTreeLevel(nextLevel, childRecs, depth + 1)}</div>`;
+      }
+    }
+    return html;
+  };
+
   renderDaySummary(inRange);
   renderGantt(start, end, inRange);
   renderLegend(inRange);
 
-  const sorted = [...byLevel.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
-  const max = sorted.length ? Math.max(...sorted.map(x => x[1]), 1) : 1;
-  $('agg-chart').innerHTML = sorted.map(([k, v]) => `
-    <div class="bar-row">
-      <div class="bar-label" title="${escapeHtml(k)}">${escapeHtml(k)}</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${Math.max(2, v / max * 100)}%;background:${colorForValue(colorLevel, k)}"></div></div>
-      <div class="bar-value">${fmtDuration(v)}</div>
-    </div>`).join('') || '<p class="footer-note">該当する記録がありません</p>';
+  const chartHtml = renderTreeLevel(colorLevel, inRange, 0);
+  const resetBtn = expanded.size ? '<button id="btn-tree-collapse" type="button">展開をすべて閉じる</button>' : '';
+  $('agg-chart').innerHTML = resetBtn + (chartHtml || '<p class="footer-note">該当する記録がありません</p>');
 
+  const collapseBtn = $('btn-tree-collapse');
+  if (collapseBtn) collapseBtn.addEventListener('click', () => { expanded.clear(); renderAggregation(); });
+  $('agg-chart').querySelectorAll('.bar-row.drillable').forEach(row => {
+    row.addEventListener('click', () => {
+      const key = row.dataset.key;
+      if (expanded.has(key)) expanded.delete(key); else expanded.add(key);
+      renderAggregation();
+    });
+  });
 
 }
 
@@ -670,8 +712,8 @@ function saveSettings() {
 $('btn-help').addEventListener('click', () => $('help-modal').hidden = false);
 $('btn-help-close').addEventListener('click', () => $('help-modal').hidden = true);
 $('help-modal').addEventListener('click', e => { if (e.target === $('help-modal')) $('help-modal').hidden = true; });
-$('agg-period').addEventListener('change', e => { aggPeriod = e.target.value; renderAggregation(); });
-$('agg-color-level').addEventListener('change', e => { colorLevel = e.target.value; renderAggregation(); });
+$('agg-period').addEventListener('change', e => { aggPeriod = e.target.value; expanded = new Set(); renderAggregation(); });
+$('agg-color-level').addEventListener('change', e => { colorLevel = e.target.value; expanded = new Set(); renderAggregation(); });
 $('filter-date').addEventListener('change', e => { filterDate = e.target.value || ''; selectedId = null; page = 1; render(); });
 $('btn-filter-clear').addEventListener('click', () => { filterDate = ''; selectedId = null; page = 1; render(); });
 $('btn-page-prev').addEventListener('click', () => { if (page > 1) { page--; renderList(); } });
