@@ -54,12 +54,12 @@ test('loadTableWide / saveTableWide', () => {
 
 test('loadTimelineRange validates and round-trips', () => {
   const s = fakeStorage();
-  assert.deepStrictEqual(Store.loadTimelineRange(s, Time.parseTime), { start: 0, end: 1440 });
+  assert.deepStrictEqual(Store.loadTimelineRange(s, Time.parseTime), { start: 540, end: 1080 });
   Store.saveTimelineRange(s, { start: 360, end: 1320 }, Time.fmtTime);
   assert.deepStrictEqual(Store.loadTimelineRange(s, s2 => Time.parseTime(s2, { allowEndOfDay: true })), { start: 360, end: 1320 });
 });
 
 test('loadTimelineRange rejects inverted ranges', () => {
   const s = fakeStorage({ 'work-log-timeline-range': JSON.stringify({ start: '1200', end: '0600' }) });
-  assert.deepStrictEqual(Store.loadTimelineRange(s, Time.parseTime), { start: 0, end: 1440 });
+  assert.deepStrictEqual(Store.loadTimelineRange(s, Time.parseTime), { start: 540, end: 1080 });
 });

@@ -40,7 +40,7 @@ let timelineRange = Store.loadTimelineRange(localStorage, parseTimeFull);
 let view = localStorage.getItem('work-log-view') || 'list'; // 'list' | 'agg'
 
 // ---------- theme ----------
-let theme = localStorage.getItem('work-log-theme') || 'dark';
+let theme = localStorage.getItem('work-log-theme') || 'light';
 function applyTheme() {
   document.documentElement.dataset.theme = theme;
   const btn = $('btn-theme');
@@ -773,9 +773,9 @@ $('btn-clear-data').addEventListener('click', () => {
   searchQuery = '';
   page = 1;
   tableWide = false;
-  timelineRange = { start: 0, end: 1440 };
+  timelineRange = { start: 540, end: 1080 };
   view = 'list';
-  theme = 'dark';
+  theme = 'light';
   $('search-input').value = '';
   $('filter-date').value = '';
   $('settings-modal').hidden = true;
