@@ -224,3 +224,20 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
   .agg-hero { flex-direction: column; gap: 2px; }
   .bar-label { width: 100px; }
 }
+
+/* ---------- gantt ---------- */
+.agg-gantt-title { font-size: 11px; font-weight: 700; color: var(--muted); margin: 18px 0 6px; text-transform: uppercase; letter-spacing: 0.08em; }
+#agg-gantt { border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 10px 12px; margin-bottom: 16px; overflow-x: auto; }
+.gantt-axis, .gantt-row { display: flex; align-items: center; gap: 10px; }
+.gantt-axis { margin-bottom: 4px; }
+.gantt-label-spacer, .gantt-label { width: 110px; flex-shrink: 0; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gantt-axis-track { position: relative; flex: 1; height: 14px; }
+.gantt-axis-track span { position: absolute; transform: translateX(-50%); font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gantt-axis-track span:first-child { transform: none; }
+.gantt-axis-track span:last-child { transform: translateX(-100%); }
+.gantt-row { border-top: 1px solid #f3f1ec; padding: 2px 0; }
+.gantt-label { text-align: right; }
+.gantt-track { position: relative; flex: 1; height: 100%; min-height: 16px; background: repeating-linear-gradient(90deg, transparent 0, transparent calc(25% - 1px), #f0ede7 calc(25% - 1px), #f0ede7 25%); border-radius: 5px; }
+.gantt-gridline { position: absolute; top: 0; bottom: 0; width: 1px; background: #eceae4; }
+.gantt-bar { position: absolute; height: 9px; border-radius: 4px; background: linear-gradient(90deg, var(--accent), #6d8ff0); cursor: default; }
+.gantt-bar:hover { filter: brightness(1.15); outline: 1px solid var(--accent-strong); }

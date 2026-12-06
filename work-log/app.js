@@ -323,6 +323,8 @@ function renderAggregation() {
     const key = r.l1 || '(未分類)';
     byL1.set(key, (byL1.get(key) || 0) + d);
   }
+  renderGantt(start, end, inRange);
+
   const sorted = [...byL1.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
   const max = sorted.length ? Math.max(...sorted.map(x => x[1]), 1) : 1;
   $('agg-chart').innerHTML = sorted.map(([k, v]) => `
@@ -370,6 +372,75 @@ function render() {
   renderList();
   renderDatalists();
   renderAggregation();
+}
+
+
+// ---------- gantt chart ----------
+function renderGantt(start, end, inRange) {
+  const el = $('agg-gantt');
+  el.innerHTML = '';
+  if (!inRange.length) { el.innerHTML = '<p class="footer-note">該当する記録がありません</p>'; return; }
+
+  const days = [];
+  const d = new Date(start + 'T00:00:00');
+  const e = new Date(end + 'T00:00:00');
+  while (d <= e) { days.push(toStr(d)); d.setDate(d.getDate() + 1); }
+
+  // axis header
+  const axis = document.createElement('div');
+  axis.className = 'gantt-axis';
+  axis.innerHTML = '<div class="gantt-label-spacer"></div><div class="gantt-axis-track">' + [0, 6, 12, 18, 24].map(h => `<span style="left:${h / 24 * 100}%">${pad2(h)}:00</span>`).join('') + '</div>';
+  el.appendChild(axis);
+
+  for (const day of days) {
+    const recs = inRange.filter(r => r.date === day).map(r => ({ r, s: parseTime(r.start), e: parseTime(r.end) }))
+      .filter(x => x.s != null && x.e != null && x.e > x.s)
+      .sort((a, b) => a.s - b.s);
+
+    // lane assignment (greedy)
+    const lanes = []; // end time per lane
+    for (const x of recs) {
+      let placed = false;
+      for (let i = 0; i < lanes.length; i++) {
+        if (lanes[i] <= x.s) { lanes[i] = x.e; x.lane = i; placed = true; break; }
+      }
+      if (!placed) { x.lane = lanes.length; lanes.push(x.e); }
+    }
+    const laneCount = Math.max(1, lanes.length);
+
+    const row = document.createElement('div');
+    row.className = 'gantt-row';
+    row.style.height = (laneCount * 12 + 8) + 'px';
+
+    const dt = new Date(day + 'T00:00:00');
+    const label = document.createElement('div');
+    label.className = 'gantt-label';
+    label.textContent = `${dt.getMonth() + 1}/${dt.getDate()}(${['日','月','火','水','木','金','土'][dt.getDay()]})`;
+
+    const track = document.createElement('div');
+    track.className = 'gantt-track';
+    track.title = recs.length ? `${fmtDateLabel(day)}: 記録 ${recs.length}件` : `${fmtDateLabel(day)}: 未記録`;
+    // gridlines
+    for (const h of [6, 12, 18]) {
+      const gl = document.createElement('div');
+      gl.className = 'gantt-gridline';
+      gl.style.left = (h / 24 * 100) + '%';
+      track.appendChild(gl);
+    }
+    for (const x of recs) {
+      const bar = document.createElement('div');
+      bar.className = 'gantt-bar';
+      bar.style.left = (x.s / 1440 * 100) + '%';
+      bar.style.width = ((x.e - x.s) / 1440 * 100) + '%';
+      bar.style.top = (x.lane * 12 + 4) + 'px';
+      bar.title = `${fmtDateLabel(day)} ${fmtTime(x.s)}–${fmtTime(x.e)} ${fmtDuration(x.e - x.s)}\n${x.r.title || '(無題)'}${x.r.l1 ? '\n' + x.r.l1 : ''}`;
+      track.appendChild(bar);
+    }
+
+    row.appendChild(label);
+    row.appendChild(track);
+    el.appendChild(row);
+  }
 }
 
 // ---------- actions ----------
