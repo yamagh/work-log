@@ -44,7 +44,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = theme;
   const btn = $('btn-theme');
   if (btn) {
-    btn.textContent = theme === 'dark' ? '☾' : '☀';
+    btn.textContent = theme === 'dark' ? '☾ ダークテーマ' : '☀ ライトテーマ';
     btn.title = theme === 'dark' ? 'ライトテーマに切替' : 'ダークテーマに切替';
   }
 }
@@ -651,8 +651,7 @@ function deleteRecord(id) {
 
 // ---------- export / import ----------
 function exportJson() {
-  const data = { version: 1, exportedAt: new Date().toISOString(), records };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const blob = new Blob([exportJsonText()], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `work-log-${todayStr()}.json`;
@@ -660,11 +659,14 @@ function exportJson() {
   URL.revokeObjectURL(a.href);
 }
 
-function importJson(file) {
-  const reader = new FileReader();
-  reader.onload = () => {
+function exportJsonText() {
+  const data = { version: 1, exportedAt: new Date().toISOString(), records };
+  return JSON.stringify(data, null, 2);
+}
+
+function importFromText(text) {
     try {
-      const data = JSON.parse(reader.result);
+      const data = JSON.parse(text);
       const arr = Array.isArray(data) ? data : data.records;
       if (!Array.isArray(arr)) throw new Error('records が見つかりません');
       const map = new Map(records.map(r => [r.id, r]));
@@ -679,14 +681,42 @@ function importJson(file) {
     } catch (err) {
       alert('JSON の読み込みに失敗しました: ' + err.message);
     }
-  };
+}
+
+function importJson(file) {
+  const reader = new FileReader();
+  reader.onload = () => importFromText(reader.result);
   reader.readAsText(file);
+}
+
+async function copyJsonToClipboard() {
+  const text = exportJsonText();
+  try {
+    await navigator.clipboard.writeText(text);
+    alert('JSON をクリップボードにコピーしました');
+  } catch (err) {
+    alert('クリップボードへのコピーに失敗しました: ' + err.message);
+  }
+}
+
+async function readJsonFromClipboard() {
+  let text;
+  try {
+    text = await navigator.clipboard.readText();
+  } catch (err) {
+    text = prompt('クリップボードへのアクセスが拒否されました。JSON を貼り付けてください:');
+    if (text == null) return;
+  }
+  if (!text.trim()) { alert('クリップボードは空です'); return; }
+  importFromText(text);
 }
 
 // ---------- events ----------
 $('btn-new').addEventListener('click', newRecord);
 $('btn-export').addEventListener('click', exportJson);
 $('btn-import').addEventListener('click', () => $('file-import').click());
+$('btn-clip-export').addEventListener('click', copyJsonToClipboard);
+$('btn-clip-import').addEventListener('click', readJsonFromClipboard);
 $('file-import').addEventListener('change', e => {
   if (e.target.files[0]) importJson(e.target.files[0]);
   e.target.value = '';
