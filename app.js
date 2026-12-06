@@ -826,8 +826,8 @@ document.addEventListener('keydown', e => {
     }
     return;
   }
-  if ((e.key === 'n' || e.key === 'N') && !mod) { newRecord(); return; }
-  if ((e.key === 'd' || e.key === 'D') && !mod) { if (selectedId) duplicateRecord(selectedId); return; }
+  if ((e.key === 'n' || e.key === 'N') && !mod) { e.preventDefault(); newRecord(); return; }
+  if ((e.key === 'd' || e.key === 'D') && !mod) { if (selectedId) { e.preventDefault(); duplicateRecord(selectedId); } return; }
   if (e.key === '/') { e.preventDefault(); $('search-input').focus(); $('search-input').select?.(); return; }
   if (e.key === 'f' || e.key === 'F') { $('filter-date').focus(); $('filter-date').select?.(); return; }
   if (e.key === 't' || e.key === 'T') { filterDate = todayStr(); selectedId = null; page = 1; render(); return; }
