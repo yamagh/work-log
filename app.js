@@ -413,21 +413,37 @@ function renderAggregation() {
     if (!validLevels.has(lv)) expanded.delete(k);
   }
 
+  // レベルをまたいで一貫したスケールにするため、全階層の最大値を共通に使う
+  const computeChartMax = (level, recs) => {
+    const rows = Aggregate.byDuration(recs, level);
+    let m = rows.reduce((a, [, v]) => Math.max(a, v), 0);
+    const idx = LEVELS.indexOf(level);
+    const nextLevel = LEVELS[idx + 1] || null;
+    if (nextLevel) {
+      for (const [k] of rows) {
+        const childRecs = recs.filter(r => (r[level] || '(未分類)') === k);
+        m = Math.max(m, computeChartMax(nextLevel, childRecs));
+      }
+    }
+    return m;
+  };
+  const chartMax = Math.max(1, computeChartMax(colorLevel, inRange));
+
   const renderTreeLevel = (level, recs, depth) => {
     const idx = LEVELS.indexOf(level);
     const nextLevel = LEVELS[idx + 1] || null;
     const rows = Aggregate.byDuration(recs, level);
     if (!rows.length) return '';
-    const max = Math.max(...rows.map(x => x[1]), 1);
+    const max = chartMax;
     let html = '';
     for (const [k, v] of rows) {
       const nodeKey = `${level}:${k}`;
       const isOpen = expanded.has(nodeKey);
       const canDrill = !!nextLevel;
       html += `
-      <div class="bar-row${canDrill ? ' drillable' : ''}" data-key="${escapeHtml(nodeKey)}" data-depth="${depth}" style="padding-left:${depth * 28}px">
+      <div class="bar-row${canDrill ? ' drillable' : ''}" data-key="${escapeHtml(nodeKey)}" data-depth="${depth}" style="--ind:${depth * 28}px">
         <span class="tree-toggle">${canDrill ? (isOpen ? '▾' : '▸') : '·'}</span>
-        <div class="bar-label" title="${escapeHtml(k)}">${escapeHtml(k)}</div>
+        <div class="bar-label" style="padding-left:var(--ind)" title="${escapeHtml(k)}">${escapeHtml(k)}</div>
         <div class="bar-track"><div class="bar-fill" style="width:${Math.max(2, v / max * 100)}%;background:${colorForValue(level, k)}"></div></div>
         <div class="bar-value">${fmtDuration(v)}</div>
       </div>`;
