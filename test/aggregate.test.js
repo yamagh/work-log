@@ -67,3 +67,24 @@ test('axisTicks and gridTicks', () => {
   assert.strictEqual(axis[axis.length - 1], 1440);
   assert.strictEqual(Aggregate.gridTicks(range).length, 96); // 0..1425
 });
+
+test('trendBuckets: per-day totals across range', () => {
+  const rows = Aggregate.trendBuckets([
+    rec('2026-11-09', '0900', '1100'),
+    rec('2026-11-09', '1300', '1500'),
+    rec('2026-11-10', '0900', '1000'),
+  ], '2026-11-09', '2026-11-10', 'week');
+  assert.strictEqual(rows.length, 2);
+  assert.strictEqual(rows[0].minutes, 240);
+  assert.strictEqual(rows[1].minutes, 60);
+});
+
+test('trendBuckets: per-hour buckets for day period', () => {
+  const rows = Aggregate.trendBuckets([
+    rec('2026-11-09', '0900', '1030'),
+  ], '2026-11-09', '2026-11-09', 'day');
+  assert.strictEqual(rows.length, 24);
+  assert.strictEqual(rows[9].minutes, 60);
+  assert.strictEqual(rows[10].minutes, 30);
+  assert.strictEqual(rows.reduce((a, r) => a + r.minutes, 0), 90);
+});

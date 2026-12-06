@@ -437,6 +437,7 @@ function renderAggregation() {
     return html;
   };
 
+  renderTrend(start, end, inRange);
   renderDaySummary(inRange);
   renderGantt(start, end, inRange);
   renderLegend(inRange);
@@ -470,6 +471,59 @@ function render() {
   renderAggregation();
 }
 
+
+
+// ---------- trend chart ----------
+
+function renderTrend(start, end, inRange) {
+  const el = $('agg-trend');
+  el.innerHTML = '';
+  const raw = Aggregate.trendBuckets(inRange, start, end, aggPeriod);
+  let run = 0;
+  const buckets = raw.map(b => { run += b.minutes; return { ...b, cumulative: run }; });
+  const max = buckets.length ? buckets[buckets.length - 1].cumulative : 0;
+  if (max <= 0) {
+    el.innerHTML = '<p class="footer-note">該当する記録がありません</p>';
+    return;
+  }
+
+  const W = 760, H = 200, padL = 52, padR = 12, padT = 14, padB = 28;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const n = buckets.length;
+  const slot = plotW / n;
+
+  // y ticks: 4 gridlines
+  const niceMax = (() => {
+    const step = [60, 120, 180, 240, 360, 480, 720, 960, 1440, 2160, 2880].find(x => x >= max) || Math.ceil(max / 60) * 60;
+    return step;
+  })();
+  const ticks = [0, 1, 2, 3, 4].map(i => Math.round(niceMax * i / 4));
+
+  const x = i => padL + slot * i + slot / 2;
+  const y = m => padT + plotH - (m / niceMax) * plotH;
+  const labelEvery = Math.ceil(n / 12);
+
+  let svg = `<svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="合計時間の推移（累計）">`;
+  for (const t of ticks) {
+    svg += `<line x1="${padL}" y1="${y(t)}" x2="${W - padR}" y2="${y(t)}" class="trend-grid"/>`;
+    svg += `<text x="${padL - 6}" y="${y(t) + 3.5}" class="trend-tick" text-anchor="end">${t === 0 ? '0' : fmtDuration(t)}</text>`;
+  }
+
+  // area + line
+  const pts = buckets.map((b, i) => `${x(i).toFixed(1)},${y(b.cumulative).toFixed(1)}`);
+  const areaPath = `M ${x(0).toFixed(1)},${y(0).toFixed(1)} L ${pts.join(' L ')} L ${x(n - 1).toFixed(1)},${y(0).toFixed(1)} Z`;
+  svg += `<path d="${areaPath}" class="trend-area"/>`;
+  svg += `<polyline points="${pts.join(' ')}" class="trend-line"/>`;
+  for (let i = 0; i < n; i++) {
+    const b = buckets[i];
+    svg += `<circle cx="${x(i).toFixed(1)}" cy="${y(b.cumulative).toFixed(1)}" r="3.5" class="trend-dot"><title>${escapeHtml(b.label)}: 当日 ${fmtDuration(b.minutes)} / 累計 ${fmtDuration(b.cumulative)}</title></circle>`;
+    if (i % labelEvery === 0 || i === n - 1) {
+      svg += `<text x="${x(i).toFixed(1)}" y="${H - 8}" class="trend-label" text-anchor="middle">${escapeHtml(b.label)}</text>`;
+    }
+  }
+  svg += '</svg>';
+  el.innerHTML = svg;
+}
 
 // ---------- gantt chart ----------
 
