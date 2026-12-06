@@ -414,16 +414,17 @@ function renderGantt(start, end, inRange) {
   const span = range.end - range.start;
   const pct = t => ((t - range.start) / span * 100);
 
-  // ticks: every 6h (or 3h if range is short)
-  const step = span > 12 * 60 ? 360 : 180;
-  const ticks = [];
-  for (let t = range.start; t < range.end; t += step) ticks.push(t);
-  ticks.push(range.end);
+  // axis labels: every 60 min (hourly); gridlines: every 15 min
+  const axisTicks = [];
+  for (let t = Math.ceil(range.start / 60) * 60; t < range.end; t += 60) axisTicks.push(t);
+  axisTicks.push(range.end);
+  const gridTicks = [];
+  for (let t = Math.ceil(range.start / 15) * 15; t < range.end; t += 15) gridTicks.push(t);
 
   // axis header
   const axis = document.createElement('div');
   axis.className = 'gantt-axis';
-  axis.innerHTML = '<div class="gantt-label-spacer"></div><div class="gantt-axis-track">' + ticks.map(t => `<span style="left:${pct(t)}%">${fmtTimeColon(t)}</span>`).join('') + '</div>';
+  axis.innerHTML = '<div class="gantt-label-spacer"></div><div class="gantt-axis-track">' + axisTicks.map(t => `<span style="left:${pct(t)}%">${fmtTimeColon(t)}</span>`).join('') + '</div>';
   el.appendChild(axis);
 
   const days = [];
@@ -468,7 +469,7 @@ function renderGantt(start, end, inRange) {
     const track = document.createElement('div');
     track.className = 'gantt-track';
     track.title = recs.length ? `${fmtDateLabel(day)}: 記録 ${recs.length}件` : `${fmtDateLabel(day)}: 未記録`;
-    for (const t of ticks.slice(1, -1)) {
+    for (const t of gridTicks) {
       const gl = document.createElement('div');
       gl.className = 'gantt-gridline';
       gl.style.left = pct(t) + '%';
