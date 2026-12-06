@@ -57,3 +57,11 @@ test('shiftDate', () => {
   assert.strictEqual(Time.shiftDate('2026-11-01', -1), '2026-10-31');
   assert.strictEqual(Time.shiftDate('2026-03-01', 1), '2026-03-02');
 });
+
+test('fmtDate: same-year omits year as m/d, other years show yyyy/mm/dd', () => {
+  const y = new Date().getFullYear();
+  assert.strictEqual(Time.fmtDate(`${y}-12-06`), '12/6');
+  assert.strictEqual(Time.fmtDate(`${y}-01-15`), '1/15');
+  assert.strictEqual(Time.fmtDate('2025-12-06'), '2025/12/06');
+  assert.strictEqual(Time.fmtDate(''), '');
+});

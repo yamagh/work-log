@@ -10,6 +10,7 @@ const fmtTimeColon = Time.fmtTimeColon;
 const fmtDuration = Time.fmtDuration;
 const shiftDate = Time.shiftDate;
 const fmtDateLabel = Time.fmtDateLabel;
+const fmtDate = Time.fmtDate;
 const uid = Util.uid;
 const escapeHtml = Util.escapeHtml;
 const colorForValue = Util.colorForValue;
@@ -144,7 +145,7 @@ function renderList() {
     const durText = dur == null ? '—' : fmtDuration(dur);
     const durClass = dur != null && dur < 0 ? 'negative' : '';
 
-    const tdDate = tdEditable(r, 'date', r.date || '');
+    const tdDate = tdEditable(r, 'date', fmtDate(r.date));
     const tdStart = tdEditable(r, 'start', r.start ? fmtTimeColon(parseTime(r.start)) : '');
     const tdEnd = tdEditable(r, 'end', r.end ? fmtTimeColon(parseTime(r.end)) : '');
     const tdDur = document.createElement('td');
@@ -531,7 +532,7 @@ function renderDaySummary(inRange) {
   const tb = table.querySelector('tbody');
   for (const row of rows) {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td class="ds-date">${row.day} (${Time.dayOfWeek(row.day)})</td>` +
+    tr.innerHTML = `<td class="ds-date">${fmtDate(row.day)} (${Time.dayOfWeek(row.day)})</td>` +
       `<td class="ds-time">${row.start != null ? fmtTimeColon(row.start) : '—'}</td>` +
       `<td class="ds-time">${row.end != null ? fmtTimeColon(row.end) : '—'}</td>` +
       `<td class="ds-total">${fmtDuration(row.total)}</td>` +
