@@ -58,7 +58,8 @@ const $ = id => document.getElementById(id);
 
 function focusCell(id, field, { select = false } = {}) {
   const row = document.querySelector(`#record-tbody tr[data-id="${id}"]`);
-  const cell = row && row.querySelector(`td[data-field="${field}"] input`);
+  const tdField = (field === 'title' || field === 'note') ? 'title-note' : field;
+  const cell = row && row.querySelector(`td[data-field="${tdField}"] input`);
   if (cell) { cell.focus(); if (select) cell.select?.(); }
   return row;
 }
@@ -92,9 +93,9 @@ function sortedRecords() {
 
 function renderHeader() {
   const colgroup = $('record-colgroup');
-  colgroup.innerHTML = '<col class="col-date" style="width:100px"><col style="width:50px"><col style="width:50px"><col style="width:80px"><col><col><col>';
+  colgroup.innerHTML = '<col class="col-date" style="width:100px"><col style="width:50px"><col style="width:50px"><col style="width:80px"><col><col>';
   const thead = $('record-thead');
-  thead.innerHTML = '<tr><th>Date</th><th>Start</th><th>End</th><th>時間</th><th>L1〜L5</th><th>Title</th><th>Note</th></tr>';
+  thead.innerHTML = '<tr><th>Date</th><th>Start</th><th>End</th><th>時間</th><th>L1〜L5</th><th>Title / Note</th></tr>';
 }
 
 function renderList() {
@@ -134,9 +135,7 @@ function renderList() {
     const tdDur = document.createElement('td');
     tdDur.innerHTML = `<span class="${durClass}">${durText}</span>`;
 
-    const tds = [tdDate, tdStart, tdEnd, tdDur, tdPunk(r)];
-    tds.push(tdEditable(r, 'title', r.title || ''));
-    tds.push(tdEditable(r, 'note', r.note || ''));
+    const tds = [tdDate, tdStart, tdEnd, tdDur, tdPunk(r), tdTitleNote(r)];
     for (const td of tds) tr.appendChild(td);
 
     tr.addEventListener('click', e => {
@@ -166,6 +165,48 @@ function tdEditable(rec, field, value) {
       focusCell(rec.id, field, { select: true });
     });
   }
+  return td;
+}
+
+function tdTitleNote(rec) {
+  const td = document.createElement('td');
+  td.dataset.field = 'title-note';
+  td.classList.add('editable', 'title-note-cell');
+  const isEditing = editing && editing.id === rec.id && (editing.field === 'title' || editing.field === 'note');
+  for (const field of ['title', 'note']) {
+    const isActive = isEditing && editing.field === field;
+    // NOTE は未入力かつ編集中でない場合は非表示（タブでTITLEから到達できる）
+    if (field === 'note' && !isActive && !rec.note) continue;
+    const line = document.createElement('div');
+    line.className = 'tn-line';
+    line.dataset.field = field;
+    if (isActive) {
+      line.appendChild(buildEditor(rec, field, rec[field] || ''));
+    } else {
+      const value = rec[field] || '';
+      line.textContent = value || (field === 'title' ? '（タイトル）' : '（備考）');
+      if (!value) line.classList.add('tn-empty');
+      line.title = value || '（クリックして編集）';
+      line.addEventListener('click', e => {
+        e.stopPropagation();
+        selectedId = rec.id;
+        editing = { id: rec.id, field };
+        lastStep = field;
+        renderList();
+        focusCell(rec.id, field, { select: true });
+      });
+    }
+    td.appendChild(line);
+  }
+  td.title = '（クリックして編集）';
+  td.addEventListener('click', e => {
+    if (e.target.closest('.tn-line') || e.target.closest('input')) return;
+    selectedId = rec.id;
+    editing = { id: rec.id, field: 'title' };
+    lastStep = 'title';
+    renderList();
+    focusCell(rec.id, 'title', { select: true });
+  });
   return td;
 }
 
