@@ -121,6 +121,14 @@ h1 {
   font-size: 10px; font-weight: 600; letter-spacing: 0.22em; color: var(--muted);
   text-transform: uppercase;
 }
+.view-nav { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.view-nav button {
+  font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 14px;
+  border: none; background: transparent; border-radius: 7px; cursor: pointer; color: var(--muted);
+  transition: background var(--transition), color var(--transition);
+}
+.view-nav button:hover { color: var(--fg); }
+.view-nav button.active { background: var(--accent); color: #1a1508; }
 .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .header-actions button {
   font: inherit; font-size: 12.5px; font-weight: 600; padding: 8px 15px;
@@ -144,7 +152,7 @@ h1 {
 /* ---------- layout ---------- */
 main { position: relative; z-index: 1; padding: 26px 22px 10px; }
 section {
-  background: linear-gradient(180deg, var(--surface), var(--bg-deep));
+  background: var(--surface);
   border: 1px solid var(--line-soft); border-radius: var(--radius);
   padding: 22px 24px 20px;
   max-width: 1160px; margin: 0 auto 22px;
@@ -382,3 +390,19 @@ kbd {
   .bar-label { width: 100px; }
   .filter-hint { display: none; }
 }
+
+section[hidden] { display: none; }
+
+.section-head #btn-new { flex-shrink: 0; }
+#btn-new {
+  font: inherit; font-size: 12.5px; font-weight: 700; padding: 8px 15px;
+  border: 1px solid transparent; border-radius: 9px; cursor: pointer;
+  background: linear-gradient(140deg, var(--accent-strong), var(--accent));
+  color: #1a1508; box-shadow: 0 4px 18px var(--accent-glow);
+  transition: filter var(--transition), box-shadow var(--transition);
+}
+#btn-new:hover { color: #1a1508; filter: brightness(1.08); box-shadow: 0 6px 22px var(--accent-glow); }
+#btn-new .btn-glyph { font-weight: 700; margin-right: 2px; }
+
+.settings-sub { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; }
+.settings-actions #btn-theme { flex: 0 0 auto; width: 46px; text-align: center; font-size: 16px; }

@@ -20,11 +20,11 @@
       <span class="brand-sub">時間の台帳</span>
     </div>
   </div>
+  <nav class="view-nav" aria-label="表示切替">
+    <button id="btn-view-list" type="button" title="記録ビュー (1)">記録</button>
+    <button id="btn-view-agg" type="button" title="集計ビュー (2)">集計</button>
+  </nav>
   <div class="header-actions">
-    <button id="btn-new" title="新規記録 (N)"><span class="btn-glyph">＋</span> 新規記録</button>
-    <button id="btn-export" title="JSON エクスポート (Ctrl+E)">JSON 出力</button>
-    <button id="btn-import" title="JSON インポート (Ctrl+I)">JSON 入力</button>
-    <button id="btn-theme" title="テーマ切替">☾</button>
     <button id="btn-settings" title="設定">設定</button>
     <button id="btn-help" title="キーボードショートカット (?)">?</button>
   </div>
@@ -35,6 +35,7 @@
   <section id="list-section">
     <div class="section-head">
       <h2>記録 <span id="list-count"></span></h2>
+      <button id="btn-new" type="button" title="新規記録 (N)"><span class="btn-glyph">＋</span> 新規記録</button>
     </div>
     <div class="filter-bar">
       <label>基準日 <input type="date" id="filter-date"></label>
@@ -110,6 +111,8 @@
       <li><kbd>C</kbd> 基準日解除</li>
       <li><kbd>&lt;</kbd><kbd>&gt;</kbd> 前後のページへ</li>
       <li><kbd>W</kbd> テーブル幅を拡大・縮小（トグル）</li>
+      <li><kbd>1</kbd> 記録ビュー</li>
+      <li><kbd>2</kbd> 集計ビュー</li>
       <li><kbd>?</kbd> ヘルプ表示</li>
     </ul>
     <button id="btn-help-close">閉じる</button>
@@ -119,6 +122,13 @@
 <div id="settings-modal" hidden>
   <div class="help-box">
     <h2>設定</h2>
+    <h3 class="settings-sub">データ・テーマ</h3>
+    <div class="settings-actions">
+      <button id="btn-export" type="button" title="JSON エクスポート (Ctrl+E)">JSON 出力</button>
+      <button id="btn-import" type="button" title="JSON インポート (Ctrl+I)">JSON 入力</button>
+      <button id="btn-theme" type="button" title="テーマ切替">☾</button>
+    </div>
+    <h3 class="settings-sub">タイムライン</h3>
     <div class="settings-fields">
       <label>タイムライン開始時刻 <input type="text" id="set-start" placeholder="0000" maxlength="5"></label>
       <label>タイムライン終了時刻 <input type="text" id="set-end" placeholder="2400" maxlength="5"></label>

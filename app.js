@@ -49,6 +49,7 @@ let page = 1;
 const PAGE_SIZE = 20;
 let tableWide = Store.loadTableWide(localStorage);
 let timelineRange = Store.loadTimelineRange(localStorage, parseTimeFull);
+let view = localStorage.getItem('work-log-view') || 'list'; // 'list' | 'agg'
 
 // ---------- theme ----------
 let theme = localStorage.getItem('work-log-theme') || 'dark';
@@ -74,6 +75,16 @@ function focusCell(id, field, { select = false } = {}) {
 function scrollRowIntoView(id) {
   const row = document.querySelector(`#record-tbody tr[data-id="${id}"]`);
   if (row) row.scrollIntoView({ block: 'nearest' });
+}
+
+// ---------- view switching ----------
+function setView(v) {
+  view = v;
+  localStorage.setItem('work-log-view', v);
+  $('list-section').hidden = v !== 'list';
+  $('agg-section').hidden = v !== 'agg';
+  $('btn-view-list').classList.toggle('active', v === 'list');
+  $('btn-view-agg').classList.toggle('active', v === 'agg');
 }
 
 // ---------- rendering ----------
@@ -576,7 +587,9 @@ $('btn-theme').addEventListener('click', () => {
 $('btn-help').addEventListener('click', () => $('help-modal').hidden = false);
 $('btn-help-close').addEventListener('click', () => $('help-modal').hidden = true);
 $('help-modal').addEventListener('click', e => { if (e.target === $('help-modal')) $('help-modal').hidden = true; });
-$('agg-period').addEventListener('change', e => { aggPeriod = e.target.value; expanded = new Set(); renderAggregation(); });
+$('btn-view-list').addEventListener('click', () => setView('list'));
+$('btn-view-agg').addEventListener('click', () => setView('agg'));
+$('agg-period').addEventListener('change' , e => { aggPeriod = e.target.value; expanded = new Set(); renderAggregation(); });
 $('agg-color-level').addEventListener('change', e => { colorLevel = e.target.value; expanded = new Set(); renderAggregation(); });
 $('filter-date').addEventListener('change', e => { filterDate = e.target.value || ''; selectedId = null; page = 1; render(); });
 $('btn-filter-clear').addEventListener('click', () => { filterDate = ''; selectedId = null; page = 1; render(); });
@@ -601,6 +614,8 @@ document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === 'e') { e.preventDefault(); exportJson(); return; }
   if (mod && e.key.toLowerCase() === 'i') { e.preventDefault(); $('file-import').click(); return; }
+  if (e.key === '1' && !isTypingTarget(e)) { setView('list'); return; }
+  if (e.key === '2' && !isTypingTarget(e)) { setView('agg'); return; }
   if (e.key === '?' && !isTypingTarget(e)) { $('help-modal').hidden = false; return; }
   if (editing) return; // let cell editor handle keys
   if (isTypingTarget(e)) return;
@@ -654,4 +669,5 @@ document.addEventListener('keydown', e => {
 // ---------- init ----------
 applyTheme();
 setTableWide(tableWide);
+setView(view);
 render();
