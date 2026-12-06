@@ -39,6 +39,11 @@ function fmtTime(min) {
   if (min == null) return '';
   return `${pad2(Math.floor(min / 60))}${pad2(min % 60)}`;
 }
+function fmtTimeColon(min) {
+  if (min == null) return '';
+  if (min >= 1440) return '24:00';
+  return `${pad2(Math.floor(min / 60))}:${pad2(min % 60)}`;
+}
 function fmtDuration(min) {
   if (min == null) return '—';
   const abs = Math.abs(min);
@@ -71,6 +76,32 @@ let filterDate = ''; // '' = 全期間
 let page = 1;
 const PAGE_SIZE = 20;
 let tableWide = localStorage.getItem('work-log-table-wide') === '1';
+const TIMELINE_KEY = 'work-log-timeline-range';
+
+function parseTimeFull(s) {
+  if (!s) return null;
+  const m = s.trim().match(/^(\d{1,2}):?(\d{2})$/);
+  if (!m) return null;
+  const h = +m[1], min = +m[2];
+  if (min > 59) return null;
+  if (h === 24 && min === 0) return 1440;
+  if (h > 23) return null;
+  return h * 60 + min;
+}
+function loadTimelineRange() {
+  try {
+    const raw = localStorage.getItem(TIMELINE_KEY);
+    if (!raw) return { start: 0, end: 1440 };
+    const d = JSON.parse(raw);
+    const st = parseTimeFull(d.start), en = parseTimeFull(d.end);
+    if (st == null || en == null || st >= en) return { start: 0, end: 1440 };
+    return { start: st, end: en };
+  } catch { return { start: 0, end: 1440 }; }
+}
+let timelineRange = loadTimelineRange();
+function saveTimelineRange() {
+  localStorage.setItem(TIMELINE_KEY, JSON.stringify({ start: fmtTime(timelineRange.start), end: fmtTime(timelineRange.end) }));
+}
 
 function load() {
   try {
@@ -379,26 +410,43 @@ function render() {
 function renderGantt(start, end, inRange) {
   const el = $('agg-gantt');
   el.innerHTML = '';
-  if (!inRange.length) { el.innerHTML = '<p class="footer-note">該当する記録がありません</p>'; return; }
+  const range = timelineRange;
+  const span = range.end - range.start;
+  const pct = t => ((t - range.start) / span * 100);
+
+  // ticks: every 6h (or 3h if range is short)
+  const step = span > 12 * 60 ? 360 : 180;
+  const ticks = [];
+  for (let t = range.start; t < range.end; t += step) ticks.push(t);
+  ticks.push(range.end);
+
+  // axis header
+  const axis = document.createElement('div');
+  axis.className = 'gantt-axis';
+  axis.innerHTML = '<div class="gantt-label-spacer"></div><div class="gantt-axis-track">' + ticks.map(t => `<span style="left:${pct(t)}%">${fmtTimeColon(t)}</span>`).join('') + '</div>';
+  el.appendChild(axis);
 
   const days = [];
   const d = new Date(start + 'T00:00:00');
   const e = new Date(end + 'T00:00:00');
   while (d <= e) { days.push(toStr(d)); d.setDate(d.getDate() + 1); }
 
-  // axis header
-  const axis = document.createElement('div');
-  axis.className = 'gantt-axis';
-  axis.innerHTML = '<div class="gantt-label-spacer"></div><div class="gantt-axis-track">' + [0, 6, 12, 18, 24].map(h => `<span style="left:${h / 24 * 100}%">${pad2(h)}:00</span>`).join('') + '</div>';
-  el.appendChild(axis);
+  if (!inRange.length) {
+    const note = document.createElement('p');
+    note.className = 'footer-note';
+    note.textContent = '該当する記録がありません';
+    el.appendChild(note);
+    return;
+  }
 
   for (const day of days) {
     const recs = inRange.filter(r => r.date === day).map(r => ({ r, s: parseTime(r.start), e: parseTime(r.end) }))
-      .filter(x => x.s != null && x.e != null && x.e > x.s)
+      .filter(x => x.s != null && x.e != null && x.e > x.s && x.e > range.start && x.s < range.end)
+      .map(x => ({ ...x, s: Math.max(x.s, range.start), e: Math.min(x.e, range.end) }))
       .sort((a, b) => a.s - b.s);
 
     // lane assignment (greedy)
-    const lanes = []; // end time per lane
+    const lanes = [];
     for (const x of recs) {
       let placed = false;
       for (let i = 0; i < lanes.length; i++) {
@@ -420,20 +468,19 @@ function renderGantt(start, end, inRange) {
     const track = document.createElement('div');
     track.className = 'gantt-track';
     track.title = recs.length ? `${fmtDateLabel(day)}: 記録 ${recs.length}件` : `${fmtDateLabel(day)}: 未記録`;
-    // gridlines
-    for (const h of [6, 12, 18]) {
+    for (const t of ticks.slice(1, -1)) {
       const gl = document.createElement('div');
       gl.className = 'gantt-gridline';
-      gl.style.left = (h / 24 * 100) + '%';
+      gl.style.left = pct(t) + '%';
       track.appendChild(gl);
     }
     for (const x of recs) {
       const bar = document.createElement('div');
       bar.className = 'gantt-bar';
-      bar.style.left = (x.s / 1440 * 100) + '%';
-      bar.style.width = ((x.e - x.s) / 1440 * 100) + '%';
+      bar.style.left = pct(x.s) + '%';
+      bar.style.width = ((x.e - x.s) / span * 100) + '%';
       bar.style.top = (x.lane * 12 + 4) + 'px';
-      bar.title = `${fmtDateLabel(day)} ${fmtTime(x.s)}–${fmtTime(x.e)} ${fmtDuration(x.e - x.s)}\n${x.r.title || '(無題)'}${x.r.l1 ? '\n' + x.r.l1 : ''}`;
+      bar.title = `${fmtDateLabel(day)} ${fmtTimeColon(x.s)}–${fmtTimeColon(x.e)} ${fmtDuration(x.e - x.s)}\n${x.r.title || '(無題)'}${x.r.l1 ? '\n' + x.r.l1 : ''}`;
       track.appendChild(bar);
     }
 
@@ -536,6 +583,31 @@ $('file-import').addEventListener('change', e => {
   if (e.target.files[0]) importJson(e.target.files[0]);
   e.target.value = '';
 });
+$('btn-settings').addEventListener('click', openSettings);
+$('btn-settings-cancel').addEventListener('click', () => $('settings-modal').hidden = true);
+$('btn-settings-save').addEventListener('click', saveSettings);
+$('settings-modal').addEventListener('click', e => { if (e.target === $('settings-modal')) $('settings-modal').hidden = true; });
+function openSettings() {
+  $('set-start').value = fmtTimeColon(timelineRange.start);
+  $('set-end').value = fmtTimeColon(timelineRange.end);
+  $('settings-error').hidden = true;
+  $('settings-modal').hidden = false;
+  $('set-start').focus(); $('set-start').select?.();
+}
+function saveSettings() {
+  const st = parseTimeFull($('set-start').value), en = parseTimeFull($('set-end').value);
+  const err = $('settings-error');
+  if (st == null || en == null) {
+    err.textContent = '時刻の形式が不正です（例: 06:00）'; err.hidden = false; return;
+  }
+  if (st >= en) {
+    err.textContent = '終了時刻は開始時刻より後にしてください'; err.hidden = false; return;
+  }
+  timelineRange = { start: st, end: en };
+  saveTimelineRange();
+  $('settings-modal').hidden = true;
+  renderAggregation();
+}
 $('btn-help').addEventListener('click', () => $('help-modal').hidden = false);
 $('btn-help-close').addEventListener('click', () => $('help-modal').hidden = true);
 $('help-modal').addEventListener('click', e => { if (e.target === $('help-modal')) $('help-modal').hidden = true; });
@@ -553,6 +625,11 @@ function isTypingTarget(e) {
 document.addEventListener('keydown', e => {
   if (!$('help-modal').hidden) {
     if (e.key === 'Escape' || e.key === '?') $('help-modal').hidden = true;
+    return;
+  }
+  if (!$('settings-modal').hidden) {
+    if (e.key === 'Escape') $('settings-modal').hidden = true;
+    else if (e.key === 'Enter') saveSettings();
     return;
   }
   const mod = e.ctrlKey || e.metaKey;

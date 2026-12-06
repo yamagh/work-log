@@ -14,6 +14,7 @@
     <button id="btn-export" title="JSON エクスポート (Ctrl+E)">JSON 出力</button>
     <button id="btn-import" title="JSON インポート (Ctrl+I)">JSON 入力</button>
     <input type="file" id="file-import" accept="application/json" hidden>
+    <button id="btn-settings" title="設定">⚙ 設定</button>
     <button id="btn-help" title="キーボードショートカット (?)">?</button>
   </div>
 </header>
@@ -79,6 +80,22 @@
       <li><kbd>?</kbd> ヘルプ表示</li>
     </ul>
     <button id="btn-help-close">閉じる</button>
+  </div>
+</div>
+
+<div id="settings-modal" hidden>
+  <div class="help-box">
+    <h2>設定</h2>
+    <div class="settings-fields">
+      <label>タイムライン開始時刻 <input type="text" id="set-start" placeholder="0000" maxlength="5"></label>
+      <label>タイムライン終了時刻 <input type="text" id="set-end" placeholder="2400" maxlength="5"></label>
+      <p class="settings-hint">形式: 0945 または 09:45（終了は 24:00 可）。例: 06:00–22:00</p>
+      <p id="settings-error" class="settings-error" hidden></p>
+    </div>
+    <div class="settings-actions">
+      <button id="btn-settings-cancel" type="button">キャンセル</button>
+      <button id="btn-settings-save" type="button">保存</button>
+    </div>
   </div>
 </div>
 
