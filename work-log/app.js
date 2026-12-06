@@ -2,7 +2,21 @@
 
 const STORAGE_KEY = 'work-log-records-v1';
 const LEVELS = ['l1', 'l2', 'l3', 'l4', 'l5'];
-const EDITABLE = ['date', 'start', 'end', ...LEVELS, 'title', 'note'];
+
+// 表示中のログが持つ最も深いレベル +1 までを表示対象にする（L5 は上限）
+function visibleLevels() {
+  let max = 0;
+  for (const r of filteredRecords()) {
+    for (let i = 0; i < LEVELS.length; i++) {
+      if (r[LEVELS[i]] && String(r[LEVELS[i]]).trim()) max = Math.max(max, i + 1);
+    }
+  }
+  const n = Math.min(LEVELS.length, max + 1);
+  return LEVELS.slice(0, Math.max(n, 1));
+}
+function editableFields(levels) {
+  return ['date', 'start', 'end', ...levels, 'title', 'note'];
+}
 
 // ---------- utils ----------
 function uid() {
@@ -85,7 +99,16 @@ function sortedRecords() {
   return [...filteredRecords()].sort((a, b) => b.date.localeCompare(a.date) || (parseTime(b.start) ?? 0) - (parseTime(a.start) ?? 0));
 }
 
+function renderHeader(levels) {
+  const colgroup = $('record-colgroup');
+  colgroup.innerHTML = '<col class="col-date" style="width:100px"><col style="width:50px"><col style="width:50px"><col style="width:80px">' + levels.map(() => '<col>').join('') + '<col><col>';
+  const thead = $('record-thead');
+  thead.innerHTML = `<tr><th>Date</th><th>Start</th><th>End</th><th>時間</th>${levels.map(lv => `<th>${lv.toUpperCase()}</th>`).join('')}<th>Title</th><th>Note</th></tr>`;
+}
+
 function renderList() {
+  const levels = visibleLevels();
+  renderHeader(levels);
   const tbody = $('record-tbody');
   tbody.innerHTML = '';
   const sorted = sortedRecords();
@@ -122,7 +145,7 @@ function renderList() {
     tdDur.innerHTML = `<span class="${durClass}">${durText}</span>`;
 
     const tds = [tdDate, tdStart, tdEnd, tdDur];
-    for (const lv of LEVELS) tds.push(tdEditable(r, lv, r[lv] || ''));
+    for (const lv of levels) tds.push(tdEditable(r, lv, r[lv] || ''));
     tds.push(tdEditable(r, 'title', r.title || ''));
     tds.push(tdEditable(r, 'note', r.note || ''));
     for (const td of tds) tr.appendChild(td);
@@ -199,8 +222,9 @@ function refocusEditor(id, field) {
 }
 
 function moveToNextCell(rec, field, backwards) {
-  const idx = EDITABLE.indexOf(field);
-  const next = EDITABLE[backwards ? idx - 1 : idx + 1];
+  const fields = editableFields(visibleLevels());
+  const idx = fields.indexOf(field);
+  const next = fields[backwards ? idx - 1 : idx + 1];
   if (next) {
     editing = { id: rec.id, field: next };
     renderList();
