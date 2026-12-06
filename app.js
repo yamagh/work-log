@@ -534,23 +534,15 @@ function renderDaySummary(inRange) {
 function renderGantt(start, end, inRange) {
   const el = $('agg-gantt');
   el.innerHTML = '';
-  const range = timelineRange;
-  const span = range.end - range.start;
-  const pct = t => ((t - range.start) / span * 100);
-
-  // axis labels: every 60 min (hourly); gridlines: every 15 min
-  const axisTicks = Aggregate.axisTicks(range);
-  const gridTicks = Aggregate.gridTicks(range);
+  const model = Gantt.buildGanttModel({ start, end, inRange, range: timelineRange, colorLevel });
 
   // axis header
   const axis = document.createElement('div');
   axis.className = 'gantt-axis';
-  axis.innerHTML = '<div class="gantt-label-spacer"></div><div class="gantt-axis-track">' + axisTicks.map(t => `<span style="left:${pct(t)}%">${fmtTimeColon(t)}</span>`).join('') + '</div>';
+  axis.innerHTML = '<div class="gantt-label-spacer"></div><div class="gantt-axis-track">' + model.axisTicks.map(t => `<span style="left:${t.leftPct}%">${t.label}</span>`).join('') + '</div>';
   el.appendChild(axis);
 
-  const days = Aggregate.daysInRange(start, end);
-
-  if (!inRange.length) {
+  if (model.empty) {
     const note = document.createElement('p');
     note.className = 'footer-note';
     note.textContent = '該当する記録がありません';
@@ -558,43 +550,38 @@ function renderGantt(start, end, inRange) {
     return;
   }
 
-  for (const day of days) {
-    const recs = Aggregate.ganttBars(inRange.filter(r => r.date === day), range);
-    const laneCount = Math.max(1, recs.reduce((m, x) => Math.max(m, x.lane + 1), 0));
+  for (const row of model.rows) {
+    const div = document.createElement('div');
+    div.className = 'gantt-row';
+    div.style.height = row.heightPx + 'px';
 
-    const row = document.createElement('div');
-    row.className = 'gantt-row';
-    row.style.height = (laneCount * 12 + 8) + 'px';
-
-    const dt = new Date(day + 'T00:00:00');
     const label = document.createElement('div');
     label.className = 'gantt-label';
-    label.textContent = `${dt.getMonth() + 1}/${dt.getDate()}(${Time.dayOfWeek(day)})`;
+    label.textContent = row.label;
 
     const track = document.createElement('div');
     track.className = 'gantt-track';
-    track.title = recs.length ? `${fmtDateLabel(day)}: 記録 ${recs.length}件` : `${fmtDateLabel(day)}: 未記録`;
-    for (const t of gridTicks) {
+    track.title = row.trackTitle;
+    for (const leftPct of row.gridLefts) {
       const gl = document.createElement('div');
       gl.className = 'gantt-gridline';
-      gl.style.left = pct(t) + '%';
+      gl.style.left = leftPct + '%';
       track.appendChild(gl);
     }
-    for (const x of recs) {
-      const bar = document.createElement('div');
-      bar.className = 'gantt-bar';
-      bar.style.left = pct(x.s) + '%';
-      bar.style.width = ((x.e - x.s) / span * 100) + '%';
-      bar.style.top = (x.lane * 12 + 4) + 'px';
-      const lvVal = x.r[colorLevel] || '(未設定)';
-      bar.style.background = colorForValue(colorLevel, lvVal);
-      bar.title = `${fmtDateLabel(day)} ${fmtTimeColon(x.s)}–${fmtTimeColon(x.e)} ${fmtDuration(x.e - x.s)}\n${x.r.title || '(無題)'}\n${colorLevel.toUpperCase()}: ${lvVal}`;
-      track.appendChild(bar);
+    for (const bar of row.bars) {
+      const el2 = document.createElement('div');
+      el2.className = 'gantt-bar';
+      el2.style.left = bar.leftPct + '%';
+      el2.style.width = bar.widthPct + '%';
+      el2.style.top = bar.topPx + 'px';
+      el2.style.background = bar.background;
+      el2.title = bar.title;
+      track.appendChild(el2);
     }
 
-    row.appendChild(label);
-    row.appendChild(track);
-    el.appendChild(row);
+    div.appendChild(label);
+    div.appendChild(track);
+    el.appendChild(div);
   }
 }
 
