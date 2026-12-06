@@ -380,7 +380,9 @@ td[data-field="date"] input.cell-editor { width: 132px; }
 .help-box h2 { font-family: var(--font-display); font-size: 18px; color: var(--fg); }
 .help-box h2::after { display: none; }
 .help-box ul { padding-left: 0; margin: 14px 0 20px; list-style: none; }
-.help-box li { margin: 8px 0; font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.help-box li { margin: 8px 0; font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 12px; }
+.help-box li .keys { flex: 0 0 132px; display: flex; gap: 4px; align-items: center; }
+.help-box li .desc { flex: 1; }
 kbd {
   background: var(--bg-deep); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px;
   padding: 2px 7px; font-size: 11px; font-family: var(--font-mono); font-weight: 500; color: var(--accent-strong);
