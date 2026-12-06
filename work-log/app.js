@@ -63,6 +63,16 @@ function fmtDateLabel(d) {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+function hashStr(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function colorForValue(lv, value) {
+  const hue = hashStr(lv + ':' + value) % 360;
+  return `hsl(${hue}, 68%, 52%)`;
+}
+
 function toStr(d) {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
@@ -82,8 +92,14 @@ function loadFilterDate() {
 function savePrefs() {
   localStorage.setItem('work-log-agg-period', aggPeriod);
   localStorage.setItem('work-log-filter-date', filterDate);
+  localStorage.setItem('work-log-color-level', colorLevel);
 }
 let aggPeriod = loadAggPeriod();
+function loadColorLevel() {
+  const v = localStorage.getItem('work-log-color-level');
+  return LEVELS.includes(v) ? v : 'l1';
+}
+let colorLevel = loadColorLevel();
 let filterDate = loadFilterDate(); // '' = 全期間
 let page = 1;
 const PAGE_SIZE = 20;
@@ -347,6 +363,7 @@ function renderAggregation() {
   const anchor = filterDate || todayStr();
   const { start, end } = periodRange(aggPeriod, anchor);
   $('agg-period').value = aggPeriod;
+  $('agg-color-level').value = colorLevel;
   $('agg-range').textContent = `${fmtDateLabel(start)} 〜 ${fmtDateLabel(end)}`;
 
   const inRange = records.filter(r => r.date >= start && r.date <= end);
@@ -368,6 +385,7 @@ function renderAggregation() {
     byL1.set(key, (byL1.get(key) || 0) + d);
   }
   renderGantt(start, end, inRange);
+  renderLegend(inRange);
 
   const sorted = [...byL1.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
   const max = sorted.length ? Math.max(...sorted.map(x => x[1]), 1) : 1;
@@ -495,13 +513,32 @@ function renderGantt(start, end, inRange) {
       bar.style.left = pct(x.s) + '%';
       bar.style.width = ((x.e - x.s) / span * 100) + '%';
       bar.style.top = (x.lane * 12 + 4) + 'px';
-      bar.title = `${fmtDateLabel(day)} ${fmtTimeColon(x.s)}–${fmtTimeColon(x.e)} ${fmtDuration(x.e - x.s)}\n${x.r.title || '(無題)'}${x.r.l1 ? '\n' + x.r.l1 : ''}`;
+      const lvVal = x.r[colorLevel] || '(未設定)';
+      bar.style.background = colorForValue(colorLevel, lvVal);
+      bar.title = `${fmtDateLabel(day)} ${fmtTimeColon(x.s)}–${fmtTimeColon(x.e)} ${fmtDuration(x.e - x.s)}\n${x.r.title || '(無題)'}\n${colorLevel.toUpperCase()}: ${lvVal}`;
       track.appendChild(bar);
     }
 
     row.appendChild(label);
     row.appendChild(track);
     el.appendChild(row);
+  }
+}
+
+function renderLegend(inRange) {
+  const el = $('agg-legend');
+  el.innerHTML = '';
+  const vals = [...new Set(inRange.map(r => r[colorLevel] || '(未設定)'))].sort();
+  if (!vals.length) return;
+  const h = document.createElement('span');
+  h.className = 'legend-title';
+  h.textContent = colorLevel.toUpperCase();
+  el.appendChild(h);
+  for (const v of vals) {
+    const item = document.createElement('span');
+    item.className = 'legend-item';
+    item.innerHTML = `<span class="legend-swatch" style="background:${colorForValue(colorLevel, v)}"></span>${escapeHtml(v)}`;
+    el.appendChild(item);
   }
 }
 
@@ -627,6 +664,7 @@ $('btn-help').addEventListener('click', () => $('help-modal').hidden = false);
 $('btn-help-close').addEventListener('click', () => $('help-modal').hidden = true);
 $('help-modal').addEventListener('click', e => { if (e.target === $('help-modal')) $('help-modal').hidden = true; });
 $('agg-period').addEventListener('change', e => { aggPeriod = e.target.value; renderAggregation(); });
+$('agg-color-level').addEventListener('change', e => { colorLevel = e.target.value; renderAggregation(); });
 $('filter-date').addEventListener('change', e => { filterDate = e.target.value || ''; selectedId = null; page = 1; render(); });
 $('btn-filter-clear').addEventListener('click', () => { filterDate = ''; selectedId = null; page = 1; render(); });
 $('btn-page-prev').addEventListener('click', () => { if (page > 1) { page--; renderList(); } });
