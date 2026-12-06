@@ -71,8 +71,20 @@ function toStr(d) {
 let records = load();
 let selectedId = null;
 let editing = null; // { id, field }
-let aggPeriod = 'week';
-let filterDate = ''; // '' = 全期間
+function loadAggPeriod() {
+  const v = localStorage.getItem('work-log-agg-period');
+  return ['day', 'week', 'month'].includes(v) ? v : 'week';
+}
+function loadFilterDate() {
+  const v = localStorage.getItem('work-log-filter-date');
+  return /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '';
+}
+function savePrefs() {
+  localStorage.setItem('work-log-agg-period', aggPeriod);
+  localStorage.setItem('work-log-filter-date', filterDate);
+}
+let aggPeriod = loadAggPeriod();
+let filterDate = loadFilterDate(); // '' = 全期間
 let page = 1;
 const PAGE_SIZE = 20;
 let tableWide = localStorage.getItem('work-log-table-wide') === '1';
@@ -331,6 +343,7 @@ function periodRange(period, anchor) {
 }
 
 function renderAggregation() {
+  savePrefs();
   const anchor = filterDate || todayStr();
   const { start, end } = periodRange(aggPeriod, anchor);
   $('agg-period').value = aggPeriod;
@@ -400,6 +413,7 @@ function setTableWide(v) {
 }
 
 function render() {
+  savePrefs();
   renderList();
   renderDatalists();
   renderAggregation();
