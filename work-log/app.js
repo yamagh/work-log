@@ -70,6 +70,7 @@ let aggPeriod = 'week';
 let filterDate = ''; // '' = 全期間
 let page = 1;
 const PAGE_SIZE = 20;
+let tableWide = localStorage.getItem('work-log-table-wide') === '1';
 let aggAnchor = todayStr();
 
 function load() {
@@ -360,6 +361,12 @@ function renderAggregation() {
   }
 }
 
+function setTableWide(v) {
+  tableWide = v;
+  localStorage.setItem('work-log-table-wide', v ? '1' : '0');
+  $('list-section').classList.toggle('wide', v);
+}
+
 function render() {
   renderList();
   renderDatalists();
@@ -527,6 +534,7 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === '<' || e.key === ',' || e.key === 'PageUp') { e.preventDefault(); if (page > 1) { page--; renderList(); } return; }
   if (e.key === '>' || e.key === '.' || e.key === 'PageDown') { e.preventDefault(); page++; renderList(); return; }
+  if (e.key === 'w' || e.key === 'W') { setTableWide(!tableWide); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') {
     if (selectedId) { e.preventDefault(); deleteRecord(selectedId); }
     return;
@@ -534,4 +542,5 @@ document.addEventListener('keydown', e => {
 });
 
 // ---------- init ----------
+setTableWide(tableWide);
 render();
