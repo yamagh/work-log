@@ -65,6 +65,18 @@ let timelineRange = Store.loadTimelineRange(localStorage, parseTimeFull);
 // ---------- DOM ----------
 const $ = id => document.getElementById(id);
 
+function focusCell(id, field, { select = false } = {}) {
+  const row = document.querySelector(`#record-tbody tr[data-id="${id}"]`);
+  const cell = row && row.querySelector(`td[data-field="${field}"] input`);
+  if (cell) { cell.focus(); if (select) cell.select?.(); }
+  return row;
+}
+
+function scrollRowIntoView(id) {
+  const row = document.querySelector(`#record-tbody tr[data-id="${id}"]`);
+  if (row) row.scrollIntoView({ block: 'nearest' });
+}
+
 // ---------- rendering ----------
 function filteredRecords() {
   return filterDate ? records.filter(r => r.date === filterDate) : records;
@@ -151,9 +163,7 @@ function tdEditable(rec, field, value) {
       selectedId = rec.id;
       editing = { id: rec.id, field };
       renderList();
-      const row = document.querySelector(`#record-tbody tr[data-id="${rec.id}"]`);
-      const cell = row && row.querySelector(`td[data-field="${field}"] input`);
-      if (cell) { cell.focus(); cell.select?.(); }
+      focusCell(rec.id, field, { select: true });
     });
   }
   return td;
@@ -194,9 +204,7 @@ function buildEditor(rec, field, value) {
 function refocusEditor(id, field) {
   editing = { id, field };
   renderList();
-  const row = document.querySelector(`#record-tbody tr[data-id="${id}"]`);
-  const cell = row && row.querySelector(`td[data-field="${field}"] input`);
-  if (cell) { cell.focus(); cell.select?.(); }
+  focusCell(id, field, { select: true });
 }
 
 function moveToNextCell(rec, field, backwards) {
@@ -206,9 +214,7 @@ function moveToNextCell(rec, field, backwards) {
   if (next) {
     editing = { id: rec.id, field: next };
     renderList();
-    const row = document.querySelector(`#record-tbody tr[data-id="${rec.id}"]`);
-    const cell = row && row.querySelector(`td[data-field="${next}"] input`);
-    if (cell) { cell.focus(); cell.select?.(); }
+    focusCell(rec.id, next, { select: true });
   } else {
     editing = null;
     renderList();
@@ -467,10 +473,8 @@ function newRecord() {
   const initialField = startInit ? 'end' : 'start';
   editing = { id: rec.id, field: initialField };
   render();
-  const row = document.querySelector(`#record-tbody tr[data-id="${rec.id}"]`);
-  const cell = row && row.querySelector(`td[data-field="${initialField}"] input`);
-  if (cell) cell.focus();
-  row && row.scrollIntoView({ block: 'nearest' });
+  focusCell(rec.id, initialField);
+  scrollRowIntoView(rec.id);
 }
 
 function duplicateRecord(id) {
@@ -483,10 +487,8 @@ function duplicateRecord(id) {
   page = 1;
   editing = { id: copy.id, field: 'start' };
   render();
-  const row = document.querySelector(`#record-tbody tr[data-id="${copy.id}"]`);
-  const cell = row && row.querySelector('td[data-field="start"] input');
-  if (cell) cell.focus();
-  row && row.scrollIntoView({ block: 'nearest' });
+  focusCell(copy.id, 'start');
+  scrollRowIntoView(copy.id);
 }
 
 function deleteRecord(id) {
@@ -609,17 +611,14 @@ document.addEventListener('keydown', e => {
     selectedId = sorted[idx].id;
     page = Math.floor(idx / PAGE_SIZE) + 1;
     renderList();
-    const row = document.querySelector(`#record-tbody tr[data-id="${selectedId}"]`);
-    if (row) row.scrollIntoView({ block: 'nearest' });
+    scrollRowIntoView(selectedId);
     return;
   }
   if (e.key === 'Enter') {
     if (selectedId) {
       editing = { id: selectedId, field: 'date' };
       renderList();
-      const row = document.querySelector(`#record-tbody tr[data-id="${selectedId}"]`);
-      const cell = row && row.querySelector('td[data-field="date"] input');
-      if (cell) cell.focus();
+      focusCell(selectedId, 'date');
     } else {
       newRecord();
     }
