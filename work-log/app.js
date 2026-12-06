@@ -31,6 +31,12 @@ function fmtDuration(min) {
   const h = Math.floor(abs / 60), m = abs % 60;
   return h > 0 ? `${h}h ${pad2(m)}m` : `${m}m`;
 }
+function shiftDate(d, days) {
+  const dt = new Date(d + 'T00:00:00');
+  dt.setDate(dt.getDate() + days);
+  return toStr(dt);
+}
+
 function fmtDateLabel(d) {
   const dt = new Date(d + 'T00:00:00');
   return `${dt.getFullYear()}/${pad2(dt.getMonth() + 1)}/${pad2(dt.getDate())} (${['日','月','火','水','木','金','土'][dt.getDay()]})`;
@@ -47,6 +53,7 @@ let records = load();
 let selectedId = null;
 let editing = null; // { id, field }
 let aggPeriod = 'week';
+let filterDate = ''; // '' = 全期間
 let aggAnchor = todayStr();
 
 function load() {
@@ -65,15 +72,22 @@ function save() {
 const $ = id => document.getElementById(id);
 
 // ---------- rendering ----------
+function filteredRecords() {
+  return filterDate ? records.filter(r => r.date === filterDate) : records;
+}
+
 function sortedRecords() {
-  return [...records].sort((a, b) => b.date.localeCompare(a.date) || (parseTime(b.start) ?? 0) - (parseTime(a.start) ?? 0));
+  return [...filteredRecords()].sort((a, b) => b.date.localeCompare(a.date) || (parseTime(b.start) ?? 0) - (parseTime(a.start) ?? 0));
 }
 
 function renderList() {
   const tbody = $('record-tbody');
   tbody.innerHTML = '';
   const sorted = sortedRecords();
-  $('list-count').textContent = `(${sorted.length}件)`;
+  const total = records.length;
+  $('list-count').textContent = filterDate ? `(${sorted.length}件 / ${total}件)` : `(${sorted.length}件)`;
+  $('filter-date').value = filterDate;
+  $('btn-filter-clear').hidden = !filterDate;
   $('list-empty').hidden = sorted.length > 0;
 
   for (const r of sorted) {
@@ -409,6 +423,8 @@ $('btn-help').addEventListener('click', () => $('help-modal').hidden = false);
 $('btn-help-close').addEventListener('click', () => $('help-modal').hidden = true);
 $('agg-period').addEventListener('change', e => { aggPeriod = e.target.value; renderAggregation(); });
 $('agg-anchor').addEventListener('change', e => { aggAnchor = e.target.value || todayStr(); renderAggregation(); });
+$('filter-date').addEventListener('change', e => { filterDate = e.target.value || ''; selectedId = null; renderList(); });
+$('btn-filter-clear').addEventListener('click', () => { filterDate = ''; selectedId = null; renderList(); });
 
 function isTypingTarget(e) {
   const t = e.target;
@@ -454,6 +470,17 @@ document.addEventListener('keydown', e => {
   }
   if ((e.key === 'n' || e.key === 'N') && !mod) { newRecord(); return; }
   if ((e.key === 'd' || e.key === 'D') && !mod) { if (selectedId) duplicateRecord(selectedId); return; }
+  if (e.key === 'f' || e.key === 'F') { $('filter-date').focus(); $('filter-date').select?.(); return; }
+  if (e.key === 't' || e.key === 'T') { filterDate = todayStr(); selectedId = null; renderList(); return; }
+  if (e.key === 'c' || e.key === 'C') { filterDate = ''; selectedId = null; renderList(); return; }
+  if (e.key === '[' || e.key === ']') {
+    e.preventDefault();
+    const base = filterDate || todayStr();
+    filterDate = shiftDate(base, e.key === '[' ? -1 : 1);
+    selectedId = null;
+    renderList();
+    return;
+  }
   if (e.key === 'Delete' || e.key === 'Backspace') {
     if (selectedId) { e.preventDefault(); deleteRecord(selectedId); }
     return;

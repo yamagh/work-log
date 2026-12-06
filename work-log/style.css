@@ -83,3 +83,9 @@ input.cell-editor {
 td[data-field="start"] input.cell-editor, td[data-field="end"] input.cell-editor { width: 72px; }
 td[data-field="date"] input.cell-editor { width: 130px; }
 #btn-new { font-weight: 600; }
+
+.filter-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.filter-bar label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.filter-bar button { font: inherit; font-size: 12px; padding: 4px 10px; border: 1px solid var(--line); background: var(--card); border-radius: 6px; cursor: pointer; color: var(--muted); }
+.filter-bar button:hover { border-color: var(--accent); color: var(--accent); }
+.filter-hint { font-size: 11px; color: var(--muted); }

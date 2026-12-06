@@ -20,6 +20,11 @@
 
 <section id="list-section">
   <h2>記録 <span id="list-count"></span></h2>
+  <div class="filter-bar">
+    <label>日付フィルター <input type="date" id="filter-date"></label>
+    <button id="btn-filter-clear" type="button">解除</button>
+    <span class="filter-hint">F: フォーカス / [ ]: 前日・翌日 / T: 今日 / C: 解除</span>
+  </div>
   <div class="table-wrap">
     <table id="record-table">
       <thead>
@@ -61,6 +66,10 @@
       <li><kbd>Esc</kbd> 編集キャンセル</li>
       <li><kbd>Ctrl/Cmd+E</kbd> JSON エクスポート</li>
       <li><kbd>Ctrl/Cmd+I</kbd> JSON インポート</li>
+      <li><kbd>F</kbd> フィルター日付へフォーカス</li>
+      <li><kbd>[</kbd><kbd>]</kbd> フィルター日付を前日・翌日に</li>
+      <li><kbd>T</kbd> フィルターを今日に設定</li>
+      <li><kbd>C</kbd> フィルター解除</li>
       <li><kbd>?</kbd> ヘルプ表示</li>
     </ul>
     <button id="btn-help-close">閉じる</button>
