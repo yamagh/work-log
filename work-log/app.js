@@ -377,22 +377,22 @@ function renderAggregation() {
   }
   $('agg-total').innerHTML = `${fmtDuration(totalMin)} <small>${count}件</small>${bad ? ` <small class="negative">(${bad}件は終了<開始)</small>` : ''}`;
 
-  const byL1 = new Map();
+  const byLevel = new Map();
   for (const r of inRange) {
     const d = durationMin(r);
     if (d == null) continue;
-    const key = r.l1 || '(未分類)';
-    byL1.set(key, (byL1.get(key) || 0) + d);
+    const key = r[colorLevel] || '(未分類)';
+    byLevel.set(key, (byLevel.get(key) || 0) + d);
   }
   renderGantt(start, end, inRange);
   renderLegend(inRange);
 
-  const sorted = [...byL1.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const sorted = [...byLevel.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
   const max = sorted.length ? Math.max(...sorted.map(x => x[1]), 1) : 1;
   $('agg-chart').innerHTML = sorted.map(([k, v]) => `
     <div class="bar-row">
       <div class="bar-label" title="${escapeHtml(k)}">${escapeHtml(k)}</div>
-      <div class="bar-track"><div class="bar-fill" style="width:${Math.max(2, v / max * 100)}%"></div></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.max(2, v / max * 100)}%;background:${colorForValue(colorLevel, k)}"></div></div>
       <div class="bar-value">${fmtDuration(v)}</div>
     </div>`).join('') || '<p class="footer-note">該当する記録がありません</p>';
 
