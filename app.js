@@ -396,11 +396,13 @@ function renderAggregation() {
   const { totalMin, count, bad } = Aggregate.totals(inRange);
   $('agg-total').innerHTML = `${fmtDuration(totalMin)} <small>${count}件</small>${bad ? ` <small class="negative">(${bad}件は終了<開始)</small>` : ''}`;
   const avgEl = $('agg-avg');
+  let avgPerDay = 0;
   if (aggPeriod !== 'day') {
     const workedDays = new Set(inRange.filter(r => Aggregate.durationOf(r) != null).map(r => r.date));
     if (workedDays.size > 0) {
+      avgPerDay = Math.round(totalMin / workedDays.size);
       avgEl.hidden = false;
-      avgEl.innerHTML = `<span class="agg-avg-label">1日あたり平均</span> <strong>${fmtDuration(Math.round(totalMin / workedDays.size))}</strong> <small>（${workedDays.size}日間）</small>`;
+      avgEl.innerHTML = `<span class="agg-avg-label">1日あたり平均</span> <strong>${fmtDuration(avgPerDay)}</strong> <small>（${workedDays.size}日間）</small>`;
     } else { avgEl.hidden = true; }
   } else { avgEl.hidden = true; }
 
@@ -437,7 +439,17 @@ function renderAggregation() {
     return html;
   };
 
-  renderTrend(start, end, inRange);
+  const trendSectionHidden = aggPeriod === 'day';
+  $('trend-title').hidden = trendSectionHidden;
+  $('agg-trend').hidden = trendSectionHidden;
+  let weekBaseline = 0;
+  if (aggPeriod === 'week') {
+    const monthStart = start.slice(0, 7) + '-01';
+    weekBaseline = records
+      .filter(r => r.date >= monthStart && r.date < start)
+      .reduce((a, r) => a + (Aggregate.durationOf(r) ?? 0), 0);
+  }
+  if (!trendSectionHidden) renderTrend(start, end, inRange, avgPerDay, weekBaseline);
   renderDaySummary(inRange);
   renderGantt(start, end, inRange);
   renderLegend(inRange);
@@ -475,12 +487,22 @@ function render() {
 
 // ---------- trend chart ----------
 
-function renderTrend(start, end, inRange) {
+function renderTrend(start, end, inRange, avgPerDay = 0, baseline = 0) {
   const el = $('agg-trend');
   el.innerHTML = '';
   const raw = Aggregate.trendBuckets(inRange, start, end, aggPeriod);
-  let run = 0;
-  const buckets = raw.map(b => { run += b.minutes; return { ...b, cumulative: run }; });
+  const today = todayStr();
+  // 未来の日付は 1日あたり平均（平日のみ、土日は作業なし）を予測として加算
+  const withPred = raw.map(b => {
+    let pred = 0;
+    if (aggPeriod !== 'day' && b.key > today && avgPerDay > 0) {
+      const wd = new Date(b.key + 'T00:00:00').getDay();
+      if (wd !== 0 && wd !== 6) pred = avgPerDay;
+    }
+    return { ...b, actual: b.minutes, pred, minutes: b.minutes + pred };
+  });
+  let run = baseline;
+  const buckets = withPred.map(b => { run += b.minutes; return { ...b, cumulative: run }; });
   const max = buckets.length ? buckets[buckets.length - 1].cumulative : 0;
   if (max <= 0) {
     el.innerHTML = '<p class="footer-note">該当する記録がありません</p>';
@@ -516,13 +538,26 @@ function renderTrend(start, end, inRange) {
   svg += `<polyline points="${pts.join(' ')}" class="trend-line"/>`;
   for (let i = 0; i < n; i++) {
     const b = buckets[i];
-    svg += `<circle cx="${x(i).toFixed(1)}" cy="${y(b.cumulative).toFixed(1)}" r="3.5" class="trend-dot"><title>${escapeHtml(b.label)}: 当日 ${fmtDuration(b.minutes)} / 累計 ${fmtDuration(b.cumulative)}</title></circle>`;
+    const predNote = b.pred > 0 ? `（予測 ${fmtDuration(b.pred)} を含む）` : '';
+    svg += `<circle cx="${x(i).toFixed(1)}" cy="${y(b.cumulative).toFixed(1)}" r="3.5" class="trend-dot${b.pred > 0 ? ' trend-dot-pred' : ''}"><title>${escapeHtml(b.label)}: 当日 ${fmtDuration(b.minutes)}${predNote} / 累計 ${fmtDuration(b.cumulative)}</title></circle>`;
     if (i % labelEvery === 0 || i === n - 1) {
       svg += `<text x="${x(i).toFixed(1)}" y="${H - 8}" class="trend-label" text-anchor="middle">${escapeHtml(b.label)}</text>`;
     }
   }
   svg += '</svg>';
   el.innerHTML = svg;
+  if (baseline > 0) {
+    const note = document.createElement('p');
+    note.className = 'trend-note';
+    note.textContent = `※ この週の前の週までの作業時間（${fmtDuration(baseline)}）を累計の基準に加算`;
+    el.appendChild(note);
+  }
+  if (buckets.some(b => b.pred > 0)) {
+    const note = document.createElement('p');
+    note.className = 'trend-note';
+    note.textContent = '※ 未来の日付は1日あたり平均を予測として加算（土日は作業なし）';
+    el.appendChild(note);
+  }
 }
 
 // ---------- gantt chart ----------

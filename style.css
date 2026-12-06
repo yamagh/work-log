@@ -466,3 +466,5 @@ td.title-note-cell input.cell-editor { padding: 2px 4px; }
 .agg-avg strong { font-family: var(--font-display); font-size: 17px; color: #fff; font-variant-numeric: tabular-nums; }
 .agg-avg small { color: rgba(255,255,255,0.55); margin-left: 4px; }
 .agg-hero[hidden] .agg-avg { display: none; }
+.trend-dot-pred { fill: var(--faint); stroke-dasharray: 2 2; }
+.trend-note { font-size: 10px; color: var(--faint); margin: 6px 2px 0; }
