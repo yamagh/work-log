@@ -384,6 +384,7 @@ function renderAggregation() {
     const key = r[colorLevel] || '(未分類)';
     byLevel.set(key, (byLevel.get(key) || 0) + d);
   }
+  renderDaySummary(inRange);
   renderGantt(start, end, inRange);
   renderLegend(inRange);
 
@@ -439,6 +440,37 @@ function render() {
 
 
 // ---------- gantt chart ----------
+
+function renderDaySummary(inRange) {
+  const el = $('agg-day-summary');
+  el.innerHTML = '';
+  const days = [...new Set(inRange.map(r => r.date))].sort();
+  if (!days.length) {
+    el.innerHTML = '<p class="footer-note">該当する記録がありません</p>';
+    return;
+  }
+  const table = document.createElement('table');
+  table.className = 'day-summary-table';
+  table.innerHTML = '<thead><tr><th>日付</th><th>START</th><th>END</th><th>合計時間</th><th>タイトル</th></tr></thead><tbody></tbody>';
+  const tb = table.querySelector('tbody');
+  for (const day of days) {
+    const recs = inRange.filter(r => r.date === day);
+    const starts = recs.map(r => parseTime(r.start)).filter(v => v != null);
+    const ends = recs.map(r => parseTime(r.end)).filter(v => v != null);
+    const total = recs.reduce((a, r) => a + (durationMin(r) ?? 0), 0);
+    const titles = recs.map(r => r.title || '(無題)').join(' / ');
+    const dt = new Date(day + 'T00:00:00');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="ds-date">${day} (${['日','月','火','水','木','金','土'][dt.getDay()]})</td>` +
+      `<td class="ds-time">${starts.length ? fmtTimeColon(Math.min(...starts)) : '—'}</td>` +
+      `<td class="ds-time">${ends.length ? fmtTimeColon(Math.max(...ends)) : '—'}</td>` +
+      `<td class="ds-total">${fmtDuration(total)}</td>` +
+      `<td class="ds-titles" title="${escapeHtml(titles)}">${escapeHtml(titles)}</td>`;
+    tb.appendChild(tr);
+  }
+  el.appendChild(table);
+}
+
 function renderGantt(start, end, inRange) {
   const el = $('agg-gantt');
   el.innerHTML = '';

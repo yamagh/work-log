@@ -261,3 +261,18 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 .legend-title { font-weight: 700; color: var(--fg); text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; }
 .legend-item { display: inline-flex; align-items: center; gap: 5px; }
 .legend-swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.15); }
+
+/* ---------- day summary ---------- */
+#agg-day-summary { margin-bottom: 16px; }
+#agg-day-summary:empty { display: none; }
+.day-summary-table { width: 100%; border-collapse: collapse; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; font-size: 12px; table-layout: fixed; }
+.day-summary-table th { background: #faf9f6; color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.day-summary-table td { padding: 5px 8px; border-bottom: 1px solid #f1eee8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-summary-table tr:last-child td { border-bottom: none; }
+.day-summary-table th:nth-child(1), .day-summary-table td.ds-date { width: 150px; }
+.day-summary-table th:nth-child(2), .day-summary-table th:nth-child(3), .day-summary-table td.ds-time { width: 80px; }
+.day-summary-table th:nth-child(4), .day-summary-table td.ds-total { width: 110px; }
+.ds-date { font-weight: 600; color: var(--fg); font-variant-numeric: tabular-nums; }
+.ds-time { font-variant-numeric: tabular-nums; color: var(--muted); }
+.ds-total { font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; }
+.ds-titles { color: var(--muted); }
