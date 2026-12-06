@@ -129,6 +129,25 @@ h1 {
 }
 .view-nav button:hover { color: var(--fg); }
 .view-nav button.active { background: var(--accent); color: #1a1508; }
+.header-date { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.header-date label {
+  display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600;
+  color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
+}
+.header-date input[type="date"] {
+  font-family: var(--font-mono); font-size: 13px; font-weight: 500; padding: 6px 10px;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--bg-deep); color: var(--accent-strong);
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.header-date input[type="date"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.header-date button {
+  font: inherit; font-size: 12px; font-weight: 600; padding: 6px 14px;
+  border: 1px solid var(--line); background: transparent; border-radius: 7px; cursor: pointer; color: var(--muted);
+  transition: border-color var(--transition), color var(--transition);
+}
+.header-date button:hover { border-color: var(--accent); color: var(--accent-strong); }
+.date-hint { font-size: 11px; color: var(--faint); display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+
 .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .header-actions button {
   font: inherit; font-size: 12.5px; font-weight: 600; padding: 8px 15px;
@@ -388,7 +407,7 @@ kbd {
   .agg-hero { flex-direction: column; gap: 4px; }
   #agg-total { font-size: 27px; }
   .bar-label { width: 100px; }
-  .filter-hint { display: none; }
+  .filter-hint, .date-hint { display: none; }
 }
 
 section[hidden] { display: none; }

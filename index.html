@@ -24,6 +24,11 @@
     <button id="btn-view-list" type="button" title="記録ビュー (1)">記録</button>
     <button id="btn-view-agg" type="button" title="集計ビュー (2)">集計</button>
   </nav>
+  <div class="header-date">
+    <label>基準日 <input type="date" id="filter-date"></label>
+    <button id="btn-filter-clear" type="button">解除</button>
+    <span class="date-hint"><kbd>F</kbd> フォーカス <kbd>[</kbd><kbd>]</kbd> 前後日 <kbd>T</kbd> 今日 <kbd>C</kbd> 解除</span>
+  </div>
   <div class="header-actions">
     <button id="btn-settings" title="設定">設定</button>
     <button id="btn-help" title="キーボードショートカット (?)">?</button>
@@ -39,9 +44,7 @@
     </div>
     <div class="filter-bar">
       <label>検索 <input type="search" id="search-input" placeholder="タイトル・備考・レベル…" autocomplete="off"></label>
-      <label>基準日 <input type="date" id="filter-date"></label>
-      <button id="btn-filter-clear" type="button">解除</button>
-      <span class="filter-hint"><kbd>/</kbd> 検索 / <kbd>[</kbd> <kbd>]</kbd> で前後の日へ / <kbd>T</kbd> で今日</span>
+      <span class="filter-hint"><kbd>/</kbd> 検索</span>
     </div>
     <div class="table-wrap">
       <table id="record-table">
