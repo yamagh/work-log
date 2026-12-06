@@ -1,0 +1,464 @@
+'use strict';
+
+const STORAGE_KEY = 'work-log-records-v1';
+const LEVELS = ['l1', 'l2', 'l3', 'l4', 'l5'];
+const EDITABLE = ['date', 'start', 'end', ...LEVELS, 'title', 'note'];
+
+// ---------- utils ----------
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function pad2(n) { return String(n).padStart(2, '0'); }
+function parseTime(s) {
+  if (!s) return null;
+  const m = s.trim().match(/^(\d{1,2}):?(\d{2})$/);
+  if (!m) return null;
+  const h = +m[1], min = +m[2];
+  if (h > 23 || min > 59) return null;
+  return h * 60 + min;
+}
+function fmtTime(min) {
+  if (min == null) return '';
+  return `${pad2(Math.floor(min / 60))}${pad2(min % 60)}`;
+}
+function fmtDuration(min) {
+  if (min == null) return '—';
+  const abs = Math.abs(min);
+  const h = Math.floor(abs / 60), m = abs % 60;
+  return h > 0 ? `${h}h ${pad2(m)}m` : `${m}m`;
+}
+function fmtDateLabel(d) {
+  const dt = new Date(d + 'T00:00:00');
+  return `${dt.getFullYear()}/${pad2(dt.getMonth() + 1)}/${pad2(dt.getDate())} (${['日','月','火','水','木','金','土'][dt.getDay()]})`;
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function toStr(d) {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+// ---------- state ----------
+let records = load();
+let selectedId = null;
+let editing = null; // { id, field }
+let aggPeriod = 'week';
+let aggAnchor = todayStr();
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const data = JSON.parse(raw);
+    return Array.isArray(data) ? data : (data.records || []);
+  } catch { return []; }
+}
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+}
+
+// ---------- DOM ----------
+const $ = id => document.getElementById(id);
+
+// ---------- rendering ----------
+function sortedRecords() {
+  return [...records].sort((a, b) => b.date.localeCompare(a.date) || (parseTime(b.start) ?? 0) - (parseTime(a.start) ?? 0));
+}
+
+function renderList() {
+  const tbody = $('record-tbody');
+  tbody.innerHTML = '';
+  const sorted = sortedRecords();
+  $('list-count').textContent = `(${sorted.length}件)`;
+  $('list-empty').hidden = sorted.length > 0;
+
+  for (const r of sorted) {
+    const tr = document.createElement('tr');
+    tr.dataset.id = r.id;
+    if (r.id === selectedId) tr.classList.add('selected');
+    if (editing && editing.id === r.id) tr.classList.add('editing');
+
+    const dur = durationMin(r);
+    const durText = dur == null ? '—' : fmtDuration(dur);
+    const durClass = dur != null && dur < 0 ? 'negative' : '';
+
+    const tdDate = tdEditable(r, 'date', r.date || '');
+    const tdStart = tdEditable(r, 'start', r.start ? fmtTime(parseTime(r.start)) : '');
+    const tdEnd = tdEditable(r, 'end', r.end ? fmtTime(parseTime(r.end)) : '');
+    const tdDur = document.createElement('td');
+    tdDur.innerHTML = `<span class="${durClass}">${durText}</span>`;
+
+    const tds = [tdDate, tdStart, tdEnd, tdDur];
+    for (const lv of LEVELS) tds.push(tdEditable(r, lv, r[lv] || ''));
+    tds.push(tdEditable(r, 'title', r.title || ''));
+    tds.push(tdEditable(r, 'note', r.note || ''));
+    for (const td of tds) tr.appendChild(td);
+
+    tr.addEventListener('click', e => {
+      if (e.target.closest('input')) return;
+      if (e.target.closest('td.editable')) return; // handled by cell
+      selectedId = r.id;
+      renderList();
+    });
+    tbody.appendChild(tr);
+  }
+}
+
+function tdEditable(rec, field, value) {
+  const td = document.createElement('td');
+  td.dataset.field = field;
+  if (editing && editing.id === rec.id && editing.field === field) {
+    td.appendChild(buildEditor(rec, field, value));
+  } else {
+    td.classList.add('editable');
+    td.textContent = value || '';
+    td.title = value || '（クリックして編集）';
+    td.addEventListener('click', () => {
+      selectedId = rec.id;
+      editing = { id: rec.id, field };
+      renderList();
+      const row = document.querySelector(`#record-tbody tr[data-id="${rec.id}"]`);
+      const cell = row && row.querySelector(`td[data-field="${field}"] input`);
+      if (cell) { cell.focus(); cell.select?.(); }
+    });
+  }
+  return td;
+}
+
+function buildEditor(rec, field, value) {
+  const input = document.createElement('input');
+  if (field === 'date') {
+    input.type = 'date';
+    input.value = rec.date || todayStr();
+  } else if (field === 'start' || field === 'end') {
+    input.type = 'text';
+    input.placeholder = '0945';
+    input.maxLength = 5;
+    input.value = rec[field] ? fmtTime(parseTime(rec[field])) : '';
+  } else {
+    input.type = 'text';
+    input.value = value || '';
+    if (field === 'note') input.placeholder = '備考';
+    if (field === 'title') input.placeholder = '作業タイトル';
+  }
+  if (field.startsWith('l') && LEVELS.includes(field)) input.setAttribute('list', `dl-${field}`);
+  input.className = 'cell-editor';
+
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); commitEdit(rec, field, input.value); }
+    else if (e.key === 'Escape') { e.preventDefault(); editing = null; renderList(); }
+    else if (e.key === 'Tab') { e.preventDefault(); commitEdit(rec, field, input.value); moveToNextCell(rec, field, e.shiftKey); }
+  });
+  input.addEventListener('blur', () => {
+    if (editing && editing.id === rec.id && editing.field === field) {
+      commitEdit(rec, field, input.value);
+    }
+  });
+  return input;
+}
+
+function refocusEditor(id, field) {
+  editing = { id, field };
+  renderList();
+  const row = document.querySelector(`#record-tbody tr[data-id="${id}"]`);
+  const cell = row && row.querySelector(`td[data-field="${field}"] input`);
+  if (cell) { cell.focus(); cell.select?.(); }
+}
+
+function moveToNextCell(rec, field, backwards) {
+  const idx = EDITABLE.indexOf(field);
+  const next = EDITABLE[backwards ? idx - 1 : idx + 1];
+  if (next) {
+    editing = { id: rec.id, field: next };
+    renderList();
+    const row = document.querySelector(`#record-tbody tr[data-id="${rec.id}"]`);
+    const cell = row && row.querySelector(`td[data-field="${next}"] input`);
+    if (cell) { cell.focus(); cell.select?.(); }
+  } else {
+    editing = null;
+    renderList();
+  }
+}
+
+function durationMin(r) {
+  const s = parseTime(r.start), e = parseTime(r.end);
+  if (s == null || e == null) return null;
+  return e - s;
+}
+
+function commitEdit(rec, field, raw) {
+  const value = field === 'date' ? raw : raw.trim();
+  // validation
+  if (field === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    alert('Date を正しく入力してください');
+    refocusEditor(rec.id, field);
+    return;
+  }
+  if (field === 'start' || field === 'end') {
+    const parsed = parseTime(value);
+    if (value && parsed == null) {
+      alert('Start/End は 0945 または 09:45 形式で入力してください');
+      refocusEditor(rec.id, field);
+      return;
+    }
+    rec[field] = parsed == null ? '' : fmtTime(parsed);
+  } else if (field === 'title' && !value) {
+    alert('Title は必須です');
+    refocusEditor(rec.id, field);
+    return;
+  } else {
+    rec[field] = value;
+  }
+  save();
+  editing = null;
+  selectedId = rec.id;
+  renderList();
+  renderAggregation();
+  renderDatalists();
+}
+
+function renderDatalists() {
+  for (const lv of LEVELS) {
+    const dl = $(`dl-${lv}`);
+    dl.innerHTML = '';
+    const vals = [...new Set(records.map(r => r[lv]).filter(Boolean))].sort();
+    for (const v of vals) {
+      const o = document.createElement('option');
+      o.value = v;
+      dl.appendChild(o);
+    }
+  }
+}
+
+// ---------- aggregation ----------
+function periodRange(period, anchor) {
+  const d = new Date(anchor + 'T00:00:00');
+  if (period === 'day') return { start: anchor, end: anchor };
+  if (period === 'week') {
+    const day = d.getDay();
+    const diff = (day + 6) % 7;
+    const start = new Date(d); start.setDate(d.getDate() - diff);
+    const end = new Date(start); end.setDate(start.getDate() + 6);
+    return { start: toStr(start), end: toStr(end) };
+  }
+  const start = `${anchor.slice(0, 7)}-01`;
+  const endD = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+  return { start, end: toStr(endD) };
+}
+
+function renderAggregation() {
+  const { start, end } = periodRange(aggPeriod, aggAnchor);
+  $('agg-anchor').value = aggAnchor;
+  $('agg-period').value = aggPeriod;
+  $('agg-range').textContent = `${fmtDateLabel(start)} 〜 ${fmtDateLabel(end)}`;
+
+  const inRange = records.filter(r => r.date >= start && r.date <= end);
+  let totalMin = 0, count = 0, bad = 0;
+  for (const r of inRange) {
+    const d = durationMin(r);
+    if (d == null) continue;
+    count++;
+    if (d < 0) bad++;
+    totalMin += d;
+  }
+  $('agg-total').innerHTML = `${fmtDuration(totalMin)} <small>合計 / ${count}件</small>${bad ? ` <small class="negative">(${bad}件は終了<開始)</small>` : ''}`;
+
+  const byL1 = new Map();
+  for (const r of inRange) {
+    const d = durationMin(r);
+    if (d == null) continue;
+    const key = r.l1 || '(未分類)';
+    byL1.set(key, (byL1.get(key) || 0) + d);
+  }
+  const sorted = [...byL1.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const max = sorted.length ? Math.max(...sorted.map(x => x[1]), 1) : 1;
+  $('agg-chart').innerHTML = sorted.map(([k, v]) => `
+    <div class="bar-row">
+      <div class="bar-label" title="${escapeHtml(k)}">${escapeHtml(k)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.max(2, v / max * 100)}%"></div></div>
+      <div class="bar-value">${fmtDuration(v)}</div>
+    </div>`).join('') || '<p class="footer-note">該当する記録がありません</p>';
+
+  const bd = $('agg-breakdown');
+  bd.innerHTML = '';
+  for (const lv of LEVELS) {
+    const byVal = new Map();
+    const cnt = new Map();
+    for (const r of inRange) {
+      const d = durationMin(r);
+      if (d == null) continue;
+      const key = r[lv] || '(未設定)';
+      byVal.set(key, (byVal.get(key) || 0) + d);
+      cnt.set(key, (cnt.get(key) || 0) + 1);
+    }
+    if (!byVal.size) continue;
+    const h3 = document.createElement('h3');
+    h3.textContent = lv.toUpperCase();
+    bd.appendChild(h3);
+    const t = document.createElement('table');
+    t.innerHTML = '<thead><tr><th>値</th><th>合計時間</th><th>件数</th></tr></thead><tbody></tbody>';
+    const tb = t.querySelector('tbody');
+    for (const [k, v] of [...byVal.entries()].sort((a, b) => b[1] - a[1])) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${escapeHtml(k)}</td><td>${fmtDuration(v)}</td><td>${cnt.get(k)}</td>`;
+      tb.appendChild(tr);
+    }
+    bd.appendChild(t);
+  }
+}
+
+function render() {
+  renderList();
+  renderDatalists();
+  renderAggregation();
+}
+
+// ---------- actions ----------
+function newRecord() {
+  const rec = {
+    id: uid(),
+    date: todayStr(),
+    start: '', end: '',
+    l1: '', l2: '', l3: '', l4: '', l5: '',
+    title: '', note: '',
+  };
+  records.push(rec);
+  save();
+  selectedId = rec.id;
+  editing = { id: rec.id, field: 'title' };
+  render();
+  const row = document.querySelector(`#record-tbody tr[data-id="${rec.id}"]`);
+  const cell = row && row.querySelector('td[data-field="title"] input');
+  if (cell) cell.focus();
+  row && row.scrollIntoView({ block: 'nearest' });
+}
+
+function duplicateRecord(id) {
+  const src = records.find(r => r.id === id);
+  if (!src) return;
+  const copy = { ...src, id: uid(), date: todayStr(), start: '', end: '', title: src.title ? src.title + ' (複製)' : '' };
+  records.push(copy);
+  save();
+  selectedId = copy.id;
+  editing = { id: copy.id, field: 'start' };
+  render();
+  const row = document.querySelector(`#record-tbody tr[data-id="${copy.id}"]`);
+  const cell = row && row.querySelector('td[data-field="start"] input');
+  if (cell) cell.focus();
+  row && row.scrollIntoView({ block: 'nearest' });
+}
+
+function deleteRecord(id) {
+  const src = records.find(r => r.id === id);
+  if (!src) return;
+  if (!confirm(`削除しますか？\n${src.date} ${src.title}`)) return;
+  records = records.filter(r => r.id !== id);
+  if (selectedId === id) selectedId = null;
+  if (editing && editing.id === id) editing = null;
+  save();
+  render();
+}
+
+// ---------- export / import ----------
+function exportJson() {
+  const data = { version: 1, exportedAt: new Date().toISOString(), records };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `work-log-${todayStr()}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function importJson(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      const arr = Array.isArray(data) ? data : data.records;
+      if (!Array.isArray(arr)) throw new Error('records が見つかりません');
+      const map = new Map(records.map(r => [r.id, r]));
+      for (const r of arr) {
+        if (!r || !r.date || !r.title) continue;
+        map.set(r.id || uid(), { ...r, id: r.id || uid() });
+      }
+      records = [...map.values()];
+      save();
+      render();
+      alert(`${arr.length}件のインポート処理を行いました`);
+    } catch (err) {
+      alert('JSON の読み込みに失敗しました: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ---------- events ----------
+$('btn-new').addEventListener('click', newRecord);
+$('btn-export').addEventListener('click', exportJson);
+$('btn-import').addEventListener('click', () => $('file-import').click());
+$('file-import').addEventListener('change', e => {
+  if (e.target.files[0]) importJson(e.target.files[0]);
+  e.target.value = '';
+});
+$('btn-help').addEventListener('click', () => $('help-modal').hidden = false);
+$('btn-help-close').addEventListener('click', () => $('help-modal').hidden = true);
+$('agg-period').addEventListener('change', e => { aggPeriod = e.target.value; renderAggregation(); });
+$('agg-anchor').addEventListener('change', e => { aggAnchor = e.target.value || todayStr(); renderAggregation(); });
+
+function isTypingTarget(e) {
+  const t = e.target;
+  return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
+}
+
+document.addEventListener('keydown', e => {
+  if (!$('help-modal').hidden) {
+    if (e.key === 'Escape' || e.key === '?') $('help-modal').hidden = true;
+    return;
+  }
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 'e') { e.preventDefault(); exportJson(); return; }
+  if (mod && e.key.toLowerCase() === 'i') { e.preventDefault(); $('file-import').click(); return; }
+  if (e.key === '?' && !isTypingTarget(e)) { $('help-modal').hidden = false; return; }
+  if (editing) return; // let cell editor handle keys
+  if (isTypingTarget(e)) return;
+
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const sorted = sortedRecords();
+    if (!sorted.length) return;
+    let idx = sorted.findIndex(r => r.id === selectedId);
+    if (e.key === 'ArrowDown') idx = idx < 0 ? 0 : Math.min(idx + 1, sorted.length - 1);
+    else idx = idx < 0 ? 0 : Math.max(idx - 1, 0);
+    selectedId = sorted[idx].id;
+    renderList();
+    const row = document.querySelector(`#record-tbody tr[data-id="${selectedId}"]`);
+    if (row) row.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  if (e.key === 'Enter') {
+    if (selectedId) {
+      editing = { id: selectedId, field: 'date' };
+      renderList();
+      const row = document.querySelector(`#record-tbody tr[data-id="${selectedId}"]`);
+      const cell = row && row.querySelector('td[data-field="date"] input');
+      if (cell) cell.focus();
+    } else {
+      newRecord();
+    }
+    return;
+  }
+  if ((e.key === 'n' || e.key === 'N') && !mod) { newRecord(); return; }
+  if ((e.key === 'd' || e.key === 'D') && !mod) { if (selectedId) duplicateRecord(selectedId); return; }
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (selectedId) { e.preventDefault(); deleteRecord(selectedId); }
+    return;
+  }
+});
+
+// ---------- init ----------
+render();

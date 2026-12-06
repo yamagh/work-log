@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Work Log</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Work Log</h1>
+  <div class="header-actions">
+    <button id="btn-new" title="新規記録 (N)">+ 新規記録</button>
+    <button id="btn-export" title="JSON エクスポート (Ctrl+E)">JSON 出力</button>
+    <button id="btn-import" title="JSON インポート (Ctrl+I)">JSON 入力</button>
+    <input type="file" id="file-import" accept="application/json" hidden>
+    <button id="btn-help" title="キーボードショートカット (?)">?</button>
+  </div>
+</header>
+
+<section id="list-section">
+  <h2>記録 <span id="list-count"></span></h2>
+  <div class="table-wrap">
+    <table id="record-table">
+      <thead>
+        <tr><th>Date</th><th>Start</th><th>End</th><th>時間</th><th>L1</th><th>L2</th><th>L3</th><th>L4</th><th>L5</th><th>Title</th><th>Note</th></tr>
+      </thead>
+      <tbody id="record-tbody"></tbody>
+    </table>
+  </div>
+  <p id="list-empty" hidden>記録がありません</p>
+</section>
+
+<section id="agg-section">
+  <h2>集計</h2>
+  <div class="agg-controls">
+    <label>期間
+      <select id="agg-period">
+        <option value="day">日</option>
+        <option value="week">週</option>
+        <option value="month">月</option>
+      </select>
+    </label>
+    <label>基準日 <input type="date" id="agg-anchor"></label>
+    <span id="agg-range"></span>
+  </div>
+  <div id="agg-total"></div>
+  <div id="agg-chart"></div>
+  <div id="agg-breakdown"></div>
+</section>
+
+<div id="help-modal" hidden>
+  <div class="help-box">
+    <h2>キーボードショートカット</h2>
+    <ul>
+      <li><kbd>↑</kbd><kbd>↓</kbd> 行移動</li>
+      <li><kbd>Enter</kbd> セル編集開始（Date から）</li>
+      <li><kbd>N</kbd> 新規記録</li>
+      <li><kbd>D</kbd> 選択中の記録を複製</li>
+      <li><kbd>Delete</kbd> 選択中の記録を削除</li>
+      <li><kbd>Esc</kbd> 編集キャンセル</li>
+      <li><kbd>Ctrl/Cmd+E</kbd> JSON エクスポート</li>
+      <li><kbd>Ctrl/Cmd+I</kbd> JSON インポート</li>
+      <li><kbd>?</kbd> ヘルプ表示</li>
+    </ul>
+    <button id="btn-help-close">閉じる</button>
+  </div>
+</div>
+
+<datalist id="dl-l1"></datalist>
+<datalist id="dl-l2"></datalist>
+<datalist id="dl-l3"></datalist>
+<datalist id="dl-l4"></datalist>
+<datalist id="dl-l5"></datalist>
+
+<script src="app.js"></script>
+</body>
+</html>

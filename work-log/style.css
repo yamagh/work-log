@@ -1,0 +1,85 @@
+:root {
+  --bg: #faf9f7;
+  --fg: #2b2a28;
+  --muted: #6f6d68;
+  --line: #e3e0da;
+  --accent: #2563eb;
+  --danger: #dc2626;
+  --card: #ffffff;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  line-height: 1.5;
+}
+header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--card);
+  position: sticky; top: 0; z-index: 10;
+}
+h1 { font-size: 18px; margin: 0; }
+h2 { font-size: 14px; margin: 0 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.header-actions button, #record-form button {
+  font: inherit; padding: 6px 12px; border: 1px solid var(--line);
+  background: var(--card); border-radius: 6px; cursor: pointer; color: var(--fg);
+}
+.header-actions button:hover { border-color: var(--accent); color: var(--accent); }
+#btn-save { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+#btn-save:hover { opacity: 0.9; }
+main, section { padding: 16px 20px; max-width: 1100px; margin: 0 auto; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin: 12px auto; }
+.row { display: flex; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 3px; }
+label.wide { flex: 1; }
+input, select {
+  font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px;
+  background: #fff; color: var(--fg); min-width: 90px;
+}
+input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+#record-form input { min-width: 0; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: #f3f6ff; }
+tbody tr.selected { background: #e8efff; outline: 2px solid var(--accent); outline-offset: -2px; }
+tbody tr.editing { background: #fff7e6; }
+.negative { color: var(--danger); font-weight: 600; }
+.agg-controls { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 10px; }
+#agg-range { color: var(--muted); font-size: 13px; padding-bottom: 6px; }
+#agg-total { font-size: 20px; font-weight: 700; margin-bottom: 12px; }
+#agg-total small { font-size: 12px; color: var(--muted); font-weight: 400; }
+.bar-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 13px; }
+.bar-label { width: 160px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { flex: 1; background: #eee; border-radius: 4px; height: 18px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--accent); border-radius: 4px; min-width: 2px; }
+.bar-value { width: 90px; text-align: right; color: var(--muted); font-size: 12px; }
+.breakdown h3 { font-size: 12px; color: var(--muted); margin: 12px 0 4px; text-transform: uppercase; }
+.breakdown table { font-size: 12px; }
+#help-modal {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex;
+  align-items: center; justify-content: center; z-index: 100;
+}
+#help-modal[hidden] { display: none; }
+.help-box { background: #fff; border-radius: 10px; padding: 24px 28px; max-width: 420px; }
+.help-box ul { padding-left: 18px; }
+.help-box li { margin: 6px 0; font-size: 13px; }
+kbd { background: #eee; border: 1px solid #ccc; border-bottom-width: 2px; border-radius: 4px; padding: 1px 6px; font-size: 12px; }
+.footer-note { text-align: center; color: var(--muted); font-size: 12px; padding: 12px; }
+
+/* inline editing */
+.table-wrap { overflow-x: auto; }
+#record-table { min-width: 900px; }
+td.editable { cursor: cell; }
+td.editable:hover { background: #f0f4ff; box-shadow: inset 0 0 0 1px var(--accent); }
+tr.editing td.editable { background: #fff7e6; }
+input.cell-editor {
+  width: 100%; min-width: 0; font: inherit; padding: 3px 5px;
+  border: 2px solid var(--accent); border-radius: 4px; background: #fff;
+}
+td[data-field="start"] input.cell-editor, td[data-field="end"] input.cell-editor { width: 72px; }
+td[data-field="date"] input.cell-editor { width: 130px; }
+#btn-new { font-weight: 600; }
