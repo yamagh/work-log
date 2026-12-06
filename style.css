@@ -287,7 +287,7 @@ td[data-field="date"] input.cell-editor { width: 132px; }
   background: radial-gradient(circle, var(--hero-glow), transparent 70%);
   pointer-events: none;
 }
-.agg-hero-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); }
+.agg-hero-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); line-height: 1.1; }
 #agg-total { font-family: var(--font-display); font-size: 34px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; line-height: 1.1; color: #fff; }
 #agg-total small { font-family: var(--font-body); font-size: 12px; color: rgba(255, 255, 255, 0.6); font-weight: 500; margin-left: 8px; }
 #agg-total small.negative { color: #ffb4a8; }
@@ -447,3 +447,9 @@ td.title-note-cell input.cell-editor { padding: 2px 4px; }
   transition: border-color var(--transition), box-shadow var(--transition);
 }
 .filter-bar input[type="search"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.agg-avg { font-size: 13px; color: rgba(255,255,255,0.85); line-height: 1.1; }
+.agg-avg .agg-avg-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); margin-right: 6px; }
+.agg-avg strong { font-family: var(--font-display); font-size: 17px; color: #fff; font-variant-numeric: tabular-nums; }
+.agg-avg small { color: rgba(255,255,255,0.55); margin-left: 4px; }
+.agg-hero[hidden] .agg-avg { display: none; }

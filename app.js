@@ -395,6 +395,14 @@ function renderAggregation() {
   const inRange = records.filter(r => r.date >= start && r.date <= end);
   const { totalMin, count, bad } = Aggregate.totals(inRange);
   $('agg-total').innerHTML = `${fmtDuration(totalMin)} <small>${count}件</small>${bad ? ` <small class="negative">(${bad}件は終了<開始)</small>` : ''}`;
+  const avgEl = $('agg-avg');
+  if (aggPeriod !== 'day') {
+    const workedDays = new Set(inRange.filter(r => Aggregate.durationOf(r) != null).map(r => r.date));
+    if (workedDays.size > 0) {
+      avgEl.hidden = false;
+      avgEl.innerHTML = `<span class="agg-avg-label">1日あたり平均</span> <strong>${fmtDuration(Math.round(totalMin / workedDays.size))}</strong> <small>（${workedDays.size}日間）</small>`;
+    } else { avgEl.hidden = true; }
+  } else { avgEl.hidden = true; }
 
   const lvIdx = LEVELS.indexOf(colorLevel);
   const validLevels = new Set(LEVELS.slice(lvIdx));
