@@ -18,9 +18,6 @@ function editableFields(levels) {
 }
 
 // ---------- utils ----------
-function uid() {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-}
 const todayStr = Time.todayStr;
 const parseTime = Time.parseTime;
 const fmtTime = Time.fmtTime;
@@ -28,18 +25,9 @@ const fmtTimeColon = Time.fmtTimeColon;
 const fmtDuration = Time.fmtDuration;
 const shiftDate = Time.shiftDate;
 const fmtDateLabel = Time.fmtDateLabel;
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
-function hashStr(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return h >>> 0;
-}
-function colorForValue(lv, value) {
-  const hue = hashStr(lv + ':' + value) % 360;
-  return `hsl(${hue}, 68%, 52%)`;
-}
+const uid = Util.uid;
+const escapeHtml = Util.escapeHtml;
+const colorForValue = Util.colorForValue;
 
 
 // ---------- state ----------
