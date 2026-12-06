@@ -1,11 +1,6 @@
 'use strict';
 
-const LEVELS = ['l1', 'l2', 'l3', 'l4', 'l5'];
-
-// 記録テーブルの編集ステップ（パンクズ列は L1〜L5 を順に編集可能）
-const EDITABLE_STEPS = ['date', 'start', 'end', ...LEVELS.map(l => `punk:${l}`), 'title', 'note'];
-function stepField(step) { return step.startsWith('punk:') ? 'punk' : step; }
-function stepLevel(step) { return step.startsWith('punk:') ? step.slice(5) : undefined; }
+const LEVELS = EditFlow.LEVELS;
 
 // ---------- utils ----------
 const todayStr = Time.todayStr;
@@ -312,10 +307,9 @@ function refocusEditor(id, field, level) {
 
 function moveToNextCell(rec, field, backwards, level) {
   const current = field === 'punk' ? `punk:${level || 'l1'}` : field;
-  const idx = EDITABLE_STEPS.indexOf(current);
-  const next = EDITABLE_STEPS[backwards ? idx - 1 : idx + 1];
+  const next = EditFlow.nextStep(current, backwards);
   if (next) {
-    editing = { id: rec.id, field: stepField(next), level: stepLevel(next) };
+    editing = { id: rec.id, field: EditFlow.stepField(next), level: EditFlow.stepLevel(next) };
     lastStep = next;
     renderList();
     focusCell(rec.id, editing.field, { select: true });
@@ -329,7 +323,13 @@ function moveToNextCell(rec, field, backwards, level) {
 const durationMin = Aggregate.durationOf;
 
 function commitEdit(rec, field, raw) {
-  const value = field === 'date' ? raw : raw.trim();
+  const result = EditFlow.validateEdit(field, raw, { parseTime, fmtTime });
+  if (!result.ok) {
+    alert(result.error);
+    refocusEditor(rec.id, field);
+    return;
+  }
+  const value = result.normalized;
   if (field === 'punk') {
     const level = (editing && editing.id === rec.id && editing.level) || 'l1';
     lastStep = `punk:${level}`;
@@ -342,23 +342,7 @@ function commitEdit(rec, field, raw) {
     renderDatalists();
     return;
   }
-  // validation
-  if (field === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    alert('Date を正しく入力してください');
-    refocusEditor(rec.id, field);
-    return;
-  }
-  if (field === 'start' || field === 'end') {
-    const parsed = parseTime(value);
-    if (value && parsed == null) {
-      alert('Start/End は 0945 または 09:45 形式で入力してください');
-      refocusEditor(rec.id, field);
-      return;
-    }
-    rec[field] = parsed == null ? '' : fmtTime(parsed);
-  } else {
-    rec[field] = value;
-  }
+  rec[field] = value;
   lastStep = field;
   save();
   editing = null;
@@ -864,8 +848,8 @@ document.addEventListener('keydown', e => {
     const rec = records.find(r => r.id === selectedId);
     if (rec) {
       const step = lastStep && lastStep.startsWith('punk:') ? lastStep : (lastStep || 'date');
-      const field = step.startsWith('punk:') ? 'punk' : step;
-      const level = step.startsWith('punk:') ? step.slice(5) : undefined;
+      const field = EditFlow.stepField(step);
+      const level = EditFlow.stepLevel(step);
       moveToNextCell(rec, field, e.shiftKey, level);
     }
     return;
