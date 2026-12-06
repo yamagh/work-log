@@ -757,6 +757,38 @@ function saveSettings() {
   $('settings-modal').hidden = true;
   renderAggregation();
 }
+$('btn-clear-data').addEventListener('click', () => {
+  if (!confirm('全ての記録と設定を削除しますか？\nこの操作は取り消せません。')) return;
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith('work-log-')) localStorage.removeItem(key);
+  }
+  records = [];
+  selectedId = null;
+  editing = null;
+  lastStep = null;
+  expanded = new Set();
+  aggPeriod = 'week';
+  colorLevel = LEVELS[0];
+  filterDate = '';
+  searchQuery = '';
+  page = 1;
+  tableWide = false;
+  timelineRange = { start: 0, end: 1440 };
+  view = 'list';
+  theme = 'dark';
+  $('search-input').value = '';
+  $('filter-date').value = '';
+  $('settings-modal').hidden = true;
+  applyTheme();
+  setTableWide(false);
+  setView('list');
+  render();
+  // render/setView/setTableWide re-save defaults; wipe them so storage is truly empty
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith('work-log-')) localStorage.removeItem(key);
+  }
+});
+
 $('btn-theme').addEventListener('click', () => {
   theme = theme === 'dark' ? 'light' : 'dark';
   localStorage.setItem('work-log-theme', theme);
