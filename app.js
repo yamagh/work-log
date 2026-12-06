@@ -36,6 +36,7 @@ let aggPeriod = Store.loadAggPeriod(localStorage);
 let colorLevel = Store.loadColorLevel(localStorage, LEVELS);
 let expanded = new Set(); // ツリー表示で展開中のノードキー `level:value`
 let filterDate = Store.loadFilterDate(localStorage); // '' = 全期間
+let searchQuery = ''; // '' = 全件
 let page = 1;
 const PAGE_SIZE = 20;
 let tableWide = Store.loadTableWide(localStorage);
@@ -80,8 +81,15 @@ function setView(v) {
 }
 
 // ---------- rendering ----------
+function matchesSearch(r) {
+  if (!searchQuery) return true;
+  const q = searchQuery.toLowerCase();
+  const hay = [r.date, r.title, r.note, ...LEVELS.map(l => r[l])].filter(Boolean).join(' ').toLowerCase();
+  return hay.includes(q);
+}
+
 function filteredRecords() {
-  return filterDate ? records.filter(r => r.date === filterDate) : records;
+  return records.filter(r => (!filterDate || r.date === filterDate) && matchesSearch(r));
 }
 
 function sortedRecords() {
@@ -104,10 +112,12 @@ function renderList() {
   tbody.innerHTML = '';
   const sorted = sortedRecords();
   const total = records.length;
-  $('list-count').textContent = filterDate ? `(${sorted.length}件 / ${total}件)` : `(${sorted.length}件)`;
+  const filtering = !!filterDate || !!searchQuery;
+  $('list-count').textContent = filtering ? `(${sorted.length}件 / ${total}件)` : `(${sorted.length}件)`;
   $('filter-date').value = filterDate;
+  const si = $('search-input'); if (si.value !== searchQuery) si.value = searchQuery;
   $('btn-filter-clear').hidden = !filterDate;
-  $('record-table').classList.toggle('filtering', !!filterDate);
+  $('record-table').classList.toggle('filtering', !!filterDate && !searchQuery);
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
   if (page > totalPages) page = totalPages;
@@ -691,6 +701,11 @@ $('agg-period').addEventListener('change' , e => { aggPeriod = e.target.value; e
 $('agg-color-level').addEventListener('change', e => { colorLevel = e.target.value; expanded = new Set(); renderAggregation(); });
 $('filter-date').addEventListener('change', e => { filterDate = e.target.value || ''; selectedId = null; page = 1; render(); });
 $('btn-filter-clear').addEventListener('click', () => { filterDate = ''; selectedId = null; page = 1; render(); });
+$('search-input').addEventListener('input', e => { searchQuery = e.target.value.trim(); selectedId = null; page = 1; renderList(); });
+$('search-input').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.preventDefault(); searchQuery = ''; $('search-input').value = ''; page = 1; renderList(); $('search-input').blur(); }
+  else if (e.key === 'Enter') { e.preventDefault(); renderList(); }
+});
 $('btn-page-prev').addEventListener('click', () => { if (page > 1) { page--; renderList(); } });
 $('btn-page-next').addEventListener('click', () => { page++; renderList(); });
 
@@ -754,6 +769,7 @@ document.addEventListener('keydown', e => {
   }
   if ((e.key === 'n' || e.key === 'N') && !mod) { newRecord(); return; }
   if ((e.key === 'd' || e.key === 'D') && !mod) { if (selectedId) duplicateRecord(selectedId); return; }
+  if (e.key === '/') { e.preventDefault(); $('search-input').focus(); $('search-input').select?.(); return; }
   if (e.key === 'f' || e.key === 'F') { $('filter-date').focus(); $('filter-date').select?.(); return; }
   if (e.key === 't' || e.key === 'T') { filterDate = todayStr(); selectedId = null; page = 1; render(); return; }
   if (e.key === 'c' || e.key === 'C') { filterDate = ''; selectedId = null; page = 1; render(); return; }

@@ -38,9 +38,10 @@
       <button id="btn-new" type="button" title="新規記録 (N)"><span class="btn-glyph">＋</span> 新規記録</button>
     </div>
     <div class="filter-bar">
+      <label>検索 <input type="search" id="search-input" placeholder="タイトル・備考・レベル…" autocomplete="off"></label>
       <label>基準日 <input type="date" id="filter-date"></label>
       <button id="btn-filter-clear" type="button">解除</button>
-      <span class="filter-hint"><kbd>[</kbd> <kbd>]</kbd> で前後の日へ / <kbd>T</kbd> で今日</span>
+      <span class="filter-hint"><kbd>/</kbd> 検索 / <kbd>[</kbd> <kbd>]</kbd> で前後の日へ / <kbd>T</kbd> で今日</span>
     </div>
     <div class="table-wrap">
       <table id="record-table">
@@ -105,6 +106,7 @@
       <li><kbd>Esc</kbd> 編集キャンセル</li>
       <li><kbd>Ctrl/Cmd+E</kbd> JSON エクスポート</li>
       <li><kbd>Ctrl/Cmd+I</kbd> JSON インポート</li>
+      <li><kbd>/</kbd> 検索へフォーカス</li>
       <li><kbd>F</kbd> 基準日へフォーカス</li>
       <li><kbd>[</kbd><kbd>]</kbd> 基準日を前日・翌日に</li>
       <li><kbd>T</kbd> 基準日を今日に設定</li>

@@ -421,3 +421,10 @@ td.title-note-cell { white-space: normal; line-height: 1.45; }
 .tn-line:hover { background: rgba(240, 178, 62, 0.08); }
 .tn-line.tn-empty { color: var(--muted); opacity: 0.6; }
 td.title-note-cell input.cell-editor { padding: 2px 4px; }
+
+.filter-bar input[type="search"] {
+  font-family: inherit; font-size: 13px; padding: 6px 10px; min-width: 180px; flex: 1;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--bg-deep); color: var(--fg);
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.filter-bar input[type="search"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
