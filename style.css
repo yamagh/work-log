@@ -406,3 +406,11 @@ section[hidden] { display: none; }
 
 .settings-sub { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; }
 .settings-actions #btn-theme { flex: 0 0 auto; width: 46px; text-align: center; font-size: 16px; }
+
+/* ---------- punkズ cell ---------- */
+td.punk-cell { white-space: normal; line-height: 1.6; }
+.punk-wrap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 0; }
+.punk-seg { padding: 1px 5px; border-radius: 5px; cursor: cell; transition: background var(--transition), box-shadow var(--transition); }
+.punk-seg:hover { background: rgba(240, 178, 62, 0.12); box-shadow: inset 0 0 0 1px var(--accent); }
+.punk-empty { color: var(--faint); }
+.punk-sep { color: var(--faint); font-size: 11px; }

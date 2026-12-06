@@ -2,20 +2,10 @@
 
 const LEVELS = ['l1', 'l2', 'l3', 'l4', 'l5'];
 
-// 表示中のログが持つ最も深いレベル +1 までを表示対象にする（L5 は上限）
-function visibleLevels() {
-  let max = 0;
-  for (const r of filteredRecords()) {
-    for (let i = 0; i < LEVELS.length; i++) {
-      if (r[LEVELS[i]] && String(r[LEVELS[i]]).trim()) max = Math.max(max, i + 1);
-    }
-  }
-  const n = Math.min(LEVELS.length, max + 1);
-  return LEVELS.slice(0, Math.max(n, 1));
-}
-function editableFields(levels) {
-  return ['date', 'start', 'end', ...levels, 'title', 'note'];
-}
+// 記録テーブルの編集ステップ（パンクズ列は L1〜L5 を順に編集可能）
+const EDITABLE_STEPS = ['date', 'start', 'end', ...LEVELS.map(l => `punk:${l}`), 'title', 'note'];
+function stepField(step) { return step.startsWith('punk:') ? 'punk' : step; }
+function stepLevel(step) { return step.startsWith('punk:') ? step.slice(5) : undefined; }
 
 // ---------- utils ----------
 const todayStr = Time.todayStr;
@@ -40,7 +30,8 @@ function saveTimelineRange() { Store.saveTimelineRange(localStorage, timelineRan
 
 let records = load();
 let selectedId = null;
-let editing = null; // { id, field }
+let editing = null; // { id, field, level }
+let lastStep = null; // 'date' | 'start' | ... | 'punk:l1' | ... 最後に編集したステップ
 let aggPeriod = Store.loadAggPeriod(localStorage);
 let colorLevel = Store.loadColorLevel(localStorage, LEVELS);
 let expanded = new Set(); // ツリー表示で展開中のノードキー `level:value`
@@ -99,16 +90,15 @@ function sortedRecords() {
   return [...filteredRecords()].sort((a, b) => b.date.localeCompare(a.date) || (parseTime(b.start) ?? 0) - (parseTime(a.start) ?? 0));
 }
 
-function renderHeader(levels) {
+function renderHeader() {
   const colgroup = $('record-colgroup');
-  colgroup.innerHTML = '<col class="col-date" style="width:100px"><col style="width:50px"><col style="width:50px"><col style="width:80px">' + levels.map(() => '<col>').join('') + '<col><col>';
+  colgroup.innerHTML = '<col class="col-date" style="width:100px"><col style="width:50px"><col style="width:50px"><col style="width:80px"><col><col><col>';
   const thead = $('record-thead');
-  thead.innerHTML = `<tr><th>Date</th><th>Start</th><th>End</th><th>時間</th>${levels.map(lv => `<th>${lv.toUpperCase()}</th>`).join('')}<th>Title</th><th>Note</th></tr>`;
+  thead.innerHTML = '<tr><th>Date</th><th>Start</th><th>End</th><th>時間</th><th>L1〜L5</th><th>Title</th><th>Note</th></tr>';
 }
 
 function renderList() {
-  const levels = visibleLevels();
-  renderHeader(levels);
+  renderHeader();
   const tbody = $('record-tbody');
   tbody.innerHTML = '';
   const sorted = sortedRecords();
@@ -144,8 +134,7 @@ function renderList() {
     const tdDur = document.createElement('td');
     tdDur.innerHTML = `<span class="${durClass}">${durText}</span>`;
 
-    const tds = [tdDate, tdStart, tdEnd, tdDur];
-    for (const lv of levels) tds.push(tdEditable(r, lv, r[lv] || ''));
+    const tds = [tdDate, tdStart, tdEnd, tdDur, tdPunk(r)];
     tds.push(tdEditable(r, 'title', r.title || ''));
     tds.push(tdEditable(r, 'note', r.note || ''));
     for (const td of tds) tr.appendChild(td);
@@ -172,6 +161,7 @@ function tdEditable(rec, field, value) {
     td.addEventListener('click', () => {
       selectedId = rec.id;
       editing = { id: rec.id, field };
+      lastStep = field;
       renderList();
       focusCell(rec.id, field, { select: true });
     });
@@ -179,11 +169,63 @@ function tdEditable(rec, field, value) {
   return td;
 }
 
-function buildEditor(rec, field, value) {
+function tdPunk(rec) {
+  const td = document.createElement('td');
+  td.dataset.field = 'punk';
+  td.classList.add('editable', 'punk-cell');
+  const isEditing = editing && editing.id === rec.id && editing.field === 'punk';
+  if (isEditing) {
+    const level = editing.level || 'l1';
+    td.appendChild(buildEditor(rec, 'punk', rec[level] || '', level));
+  } else {
+    const wrap = document.createElement('span');
+    wrap.className = 'punk-wrap';
+    LEVELS.forEach((lv, i) => {
+      if (i > 0) {
+        const sep = document.createElement('span');
+        sep.className = 'punk-sep';
+        sep.textContent = ' / ';
+        wrap.appendChild(sep);
+      }
+      const seg = document.createElement('span');
+      seg.className = 'punk-seg' + (rec[lv] ? '' : ' punk-empty');
+      seg.dataset.level = lv;
+      seg.textContent = rec[lv] || '—';
+      seg.title = `${lv.toUpperCase()}: ${rec[lv] || '（空）'}（クリックして編集）`;
+      seg.addEventListener('click', e => {
+        e.stopPropagation();
+        selectedId = rec.id;
+        editing = { id: rec.id, field: 'punk', level: lv };
+        lastStep = `punk:${lv}`;
+        renderList();
+        focusCell(rec.id, 'punk', { select: true });
+      });
+      wrap.appendChild(seg);
+    });
+    td.appendChild(wrap);
+    td.title = '（クリックして編集）';
+    td.addEventListener('click', e => {
+      if (e.target.closest('.punk-seg')) return;
+      selectedId = rec.id;
+      editing = { id: rec.id, field: 'punk', level: 'l1' };
+      lastStep = 'punk:l1';
+      renderList();
+      focusCell(rec.id, 'punk', { select: true });
+    });
+  }
+  return td;
+}
+
+function buildEditor(rec, field, value, level) {
   const input = document.createElement('input');
   if (field === 'date') {
     input.type = 'date';
     input.value = rec.date || todayStr();
+  } else if (field === 'punk') {
+    input.type = 'text';
+    input.value = value || '';
+    input.placeholder = `${(level || 'l1').toUpperCase()} の要素`;
+    input.setAttribute('list', `dl-${level || 'l1'}`);
   } else if (field === 'start' || field === 'end') {
     input.type = 'text';
     input.placeholder = '0945';
@@ -195,37 +237,39 @@ function buildEditor(rec, field, value) {
     if (field === 'note') input.placeholder = '備考';
     if (field === 'title') input.placeholder = '作業タイトル';
   }
-  if (field.startsWith('l') && LEVELS.includes(field)) input.setAttribute('list', `dl-${field}`);
   input.className = 'cell-editor';
 
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); commitEdit(rec, field, input.value); }
     else if (e.key === 'Escape') { e.preventDefault(); editing = null; renderList(); }
-    else if (e.key === 'Tab') { e.preventDefault(); commitEdit(rec, field, input.value); moveToNextCell(rec, field, e.shiftKey); }
+    else if (e.key === 'Tab') { e.preventDefault(); commitEdit(rec, field, input.value); moveToNextCell(rec, field, e.shiftKey, level); }
   });
   input.addEventListener('blur', () => {
     if (editing && editing.id === rec.id && editing.field === field) {
       commitEdit(rec, field, input.value);
     }
   });
+  input.addEventListener('click', e => e.stopPropagation());
   return input;
 }
 
-function refocusEditor(id, field) {
-  editing = { id, field };
+function refocusEditor(id, field, level) {
+  editing = { id, field, level };
   renderList();
   focusCell(id, field, { select: true });
 }
 
-function moveToNextCell(rec, field, backwards) {
-  const fields = editableFields(visibleLevels());
-  const idx = fields.indexOf(field);
-  const next = fields[backwards ? idx - 1 : idx + 1];
+function moveToNextCell(rec, field, backwards, level) {
+  const current = field === 'punk' ? `punk:${level || 'l1'}` : field;
+  const idx = EDITABLE_STEPS.indexOf(current);
+  const next = EDITABLE_STEPS[backwards ? idx - 1 : idx + 1];
   if (next) {
-    editing = { id: rec.id, field: next };
+    editing = { id: rec.id, field: stepField(next), level: stepLevel(next) };
+    lastStep = next;
     renderList();
-    focusCell(rec.id, next, { select: true });
+    focusCell(rec.id, editing.field, { select: true });
   } else {
+    lastStep = null;
     editing = null;
     renderList();
   }
@@ -235,6 +279,18 @@ const durationMin = Aggregate.durationOf;
 
 function commitEdit(rec, field, raw) {
   const value = field === 'date' ? raw : raw.trim();
+  if (field === 'punk') {
+    const level = (editing && editing.id === rec.id && editing.level) || 'l1';
+    lastStep = `punk:${level}`;
+    rec[level] = value;
+    save();
+    editing = null;
+    selectedId = rec.id;
+    renderList();
+    renderAggregation();
+    renderDatalists();
+    return;
+  }
   // validation
   if (field === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     alert('Date を正しく入力してください');
@@ -252,6 +308,7 @@ function commitEdit(rec, field, raw) {
   } else {
     rec[field] = value;
   }
+  lastStep = field;
   save();
   editing = null;
   selectedId = rec.id;
@@ -631,6 +688,17 @@ document.addEventListener('keydown', e => {
     page = Math.floor(idx / PAGE_SIZE) + 1;
     renderList();
     scrollRowIntoView(selectedId);
+    return;
+  }
+  if (e.key === 'Tab' && selectedId && view === 'list') {
+    e.preventDefault();
+    const rec = records.find(r => r.id === selectedId);
+    if (rec) {
+      const step = lastStep && lastStep.startsWith('punk:') ? lastStep : (lastStep || 'date');
+      const field = step.startsWith('punk:') ? 'punk' : step;
+      const level = step.startsWith('punk:') ? step.slice(5) : undefined;
+      moveToNextCell(rec, field, e.shiftKey, level);
+    }
     return;
   }
   if (e.key === 'Enter') {
