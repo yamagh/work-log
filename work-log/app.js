@@ -372,10 +372,12 @@ function render() {
 
 // ---------- actions ----------
 function newRecord() {
+  const selected = selectedId ? records.find(r => r.id === selectedId) : null;
+  const startInit = selected && selected.end ? (parseTime(selected.end) != null ? fmtTime(parseTime(selected.end)) : '') : '';
   const rec = {
     id: uid(),
-    date: todayStr(),
-    start: '', end: '',
+    date: filterDate || todayStr(),
+    start: startInit, end: '',
     l1: '', l2: '', l3: '', l4: '', l5: '',
     title: '', note: '',
   };
