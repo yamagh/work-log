@@ -50,6 +50,17 @@ const PAGE_SIZE = 20;
 let tableWide = Store.loadTableWide(localStorage);
 let timelineRange = Store.loadTimelineRange(localStorage, parseTimeFull);
 
+// ---------- theme ----------
+let theme = localStorage.getItem('work-log-theme') || 'dark';
+function applyTheme() {
+  document.documentElement.dataset.theme = theme;
+  const btn = $('btn-theme');
+  if (btn) {
+    btn.textContent = theme === 'dark' ? '☾' : '☀';
+    btn.title = theme === 'dark' ? 'ライトテーマに切替' : 'ダークテーマに切替';
+  }
+}
+
 // ---------- DOM ----------
 const $ = id => document.getElementById(id);
 
@@ -557,6 +568,11 @@ function saveSettings() {
   $('settings-modal').hidden = true;
   renderAggregation();
 }
+$('btn-theme').addEventListener('click', () => {
+  theme = theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('work-log-theme', theme);
+  applyTheme();
+});
 $('btn-help').addEventListener('click', () => $('help-modal').hidden = false);
 $('btn-help-close').addEventListener('click', () => $('help-modal').hidden = true);
 $('help-modal').addEventListener('click', e => { if (e.target === $('help-modal')) $('help-modal').hidden = true; });
@@ -636,5 +652,6 @@ document.addEventListener('keydown', e => {
 });
 
 // ---------- init ----------
+applyTheme();
 setTableWide(tableWide);
 render();
