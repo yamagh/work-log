@@ -783,12 +783,12 @@ document.addEventListener('keydown', e => {
   if (editing) return; // let cell editor handle keys
   if (isTypingTarget(e)) return;
 
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+  if (e.key === 'j' || e.key === 'J' || e.key === 'k' || e.key === 'K') {
     e.preventDefault();
     const sorted = sortedRecords();
     if (!sorted.length) return;
     let idx = sorted.findIndex(r => r.id === selectedId);
-    if (e.key === 'ArrowDown') idx = idx < 0 ? 0 : Math.min(idx + 1, sorted.length - 1);
+    if (e.key === 'j' || e.key === 'J') idx = idx < 0 ? 0 : Math.min(idx + 1, sorted.length - 1);
     else idx = idx < 0 ? 0 : Math.max(idx - 1, 0);
     selectedId = sorted[idx].id;
     page = Math.floor(idx / PAGE_SIZE) + 1;
