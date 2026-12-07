@@ -65,13 +65,17 @@ function focusCell(id, field, { select = false } = {}) {
 
 const navSteps = () => EditFlow.navSteps({ filterDate, searchQuery });
 const defaultStep = () => EditFlow.defaultStep({ filterDate, searchQuery });
-function currentStep() {
-  const steps = navSteps();
+function currentStep(rec) {
+  const steps = rec ? EditFlow.navStepsFor(rec, { filterDate, searchQuery }) : navSteps();
   return steps.includes(selectedStep) ? selectedStep : defaultStep();
 }
-function setCellSelection(step) {
-  const steps = navSteps();
+function setCellSelection(step, rec) {
+  const steps = rec ? EditFlow.navStepsFor(rec, { filterDate, searchQuery }) : navSteps();
   selectedStep = steps.includes(step) ? step : defaultStep();
+}
+function lockedLevelsFor(rec, lv) {
+  const idx = LEVELS.indexOf(lv);
+  return idx < 0 ? [] : LEVELS.slice(0, idx).filter(u => !(rec[u] || '').trim());
 }
 
 function scrollRowIntoView(id) {
@@ -172,7 +176,7 @@ function tdEditable(rec, field, value) {
     td.appendChild(buildEditor(rec, field, value));
   } else {
     td.classList.add('editable');
-    if (rec.id === selectedId && currentStep() === field) td.classList.add('cell-selected');
+    if (rec.id === selectedId && currentStep(rec) === field) td.classList.add('cell-selected');
     td.textContent = value || '';
     td.title = value || '（クリックして編集）';
     td.addEventListener('click', () => {
@@ -191,7 +195,7 @@ function tdTitleNote(rec) {
   const td = document.createElement('td');
   td.dataset.field = 'title-note';
   td.classList.add('editable', 'title-note-cell');
-  if (rec.id === selectedId && currentStep() === 'title' && !editing) td.classList.add('cell-selected');
+  if (rec.id === selectedId && currentStep(rec) === 'title' && !editing) td.classList.add('cell-selected');
   const isEditing = editing && editing.id === rec.id && (editing.field === 'title' || editing.field === 'note');
   for (const field of ['title', 'note']) {
     const isActive = isEditing && editing.field === field;
@@ -254,12 +258,19 @@ function tdPunk(rec) {
       seg.className = 'punk-seg' + (rec[lv] ? '' : ' punk-empty');
       seg.dataset.level = lv;
       seg.textContent = rec[lv] || '—';
-      seg.title = `${lv.toUpperCase()}: ${rec[lv] || '（空）'}（クリックして編集）`;
-      if (rec.id === selectedId && currentStep() === `punk:${lv}` && !editing) seg.classList.add('cell-selected');
+      const locked = EditFlow.levelLocked(rec, lv);
+      if (locked) seg.classList.add('punk-locked');
+      if (rec.id === selectedId && currentStep(rec) === `punk:${lv}` && !editing) seg.classList.add('cell-selected');
+      seg.title = locked ? `${lv.toUpperCase()}: （上位レベルが未入力のためロック中）` : `${lv.toUpperCase()}: ${rec[lv] || '（空）'}（クリックして編集）`;
       seg.addEventListener('click', e => {
         e.stopPropagation();
+        if (EditFlow.levelLocked(rec, lv)) {
+          const missing = lockedLevelsFor(rec, lv).map(u => u.toUpperCase()).join(', ');
+          alert(`${lv.toUpperCase()} は上位レベル（${missing}）が未入力のため編集できません`);
+          return;
+        }
         selectedId = rec.id;
-        setCellSelection(`punk:${lv}`);
+        setCellSelection(`punk:${lv}`, rec);
         editing = { id: rec.id, field: 'punk', level: lv };
         lastStep = `punk:${lv}`;
         renderList();
@@ -327,7 +338,7 @@ function refocusEditor(id, field, level) {
 
 function moveToNextCell(rec, field, backwards, level) {
   const current = field === 'punk' ? `punk:${level || 'l1'}` : field;
-  const next = EditFlow.nextStep(current, backwards);
+  const next = EditFlow.nextUnlockedStep(current, backwards, rec);
   if (next) {
     editing = { id: rec.id, field: EditFlow.stepField(next), level: EditFlow.stepLevel(next) };
     lastStep = next;
@@ -348,6 +359,13 @@ function commitEdit(rec, field, raw) {
   if (!result.ok) {
     alert(result.error);
     refocusEditor(rec.id, field);
+    return;
+  }
+  const level0 = (editing && editing.id === rec.id && editing.level) || 'l1';
+  if (field === 'punk' && EditFlow.levelLocked(rec, level0)) {
+    const missing = lockedLevelsFor(rec, level0).map(u => u.toUpperCase()).join(', ');
+    alert(`${level0.toUpperCase()} は上位レベル（${missing}）が未入力のため編集できません`);
+    refocusEditor(rec.id, field, level0);
     return;
   }
   const value = result.normalized;
@@ -704,7 +722,7 @@ const cellValueFor = (rec, step) => EditFlow.stepValue(rec, step);
 async function copyCellValue() {
   const rec = records.find(r => r.id === selectedId);
   if (!rec) return;
-  const step = currentStep();
+  const step = currentStep(rec);
   const value = cellValueFor(rec, step);
   try {
     await navigator.clipboard.writeText(value);
@@ -716,7 +734,7 @@ async function copyCellValue() {
 async function pasteCellValue() {
   const rec = records.find(r => r.id === selectedId);
   if (!rec) return;
-  const step = currentStep();
+  const step = currentStep(rec);
   const field = EditFlow.stepField(step);
   const level = EditFlow.stepLevel(step);
   let text;
@@ -728,6 +746,11 @@ async function pasteCellValue() {
   }
   const result = EditFlow.validateEdit(field, text, { parseTime, fmtTime });
   if (!result.ok) { alert(result.error); return; }
+  if (field === 'punk' && EditFlow.levelLocked(rec, level)) {
+    const missing = lockedLevelsFor(rec, level).map(u => u.toUpperCase()).join(', ');
+    alert(`${level.toUpperCase()} は上位レベル（${missing}）が未入力のため編集できません`);
+    return;
+  }
   if (field === 'punk') rec[level] = result.normalized;
   else rec[field] = result.normalized;
   save();
@@ -874,8 +897,9 @@ document.addEventListener('keydown', e => {
       selectedId = sorted[0].id;
       selectedStep = defaultStep();
     }
-    const steps = navSteps();
-    const cur = currentStep();
+    const rec = records.find(r => r.id === selectedId);
+    const steps = rec ? EditFlow.navStepsFor(rec, { filterDate, searchQuery }) : navSteps();
+    const cur = currentStep(rec);
     const idx = steps.indexOf(cur);
     const next = e.key === 'ArrowLeft' ? idx - 1 : idx + 1;
     if (next >= 0 && next < steps.length) selectedStep = steps[next];
@@ -895,7 +919,8 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'Enter') {
     if (selectedId) {
-      const step = currentStep();
+      const rec = records.find(r => r.id === selectedId);
+      const step = currentStep(rec);
       const field = EditFlow.stepField(step);
       const level = EditFlow.stepLevel(step);
       editing = { id: selectedId, field, level };

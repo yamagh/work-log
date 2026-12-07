@@ -68,3 +68,28 @@ test('stepValue reads punk level and plain fields', () => {
   assert.strictEqual(EditFlow.stepValue(rec, 'note'), '');
   assert.strictEqual(EditFlow.stepValue(rec, 'bogus'), '');
 });
+
+test('levelLocked: a level is locked while any upper level is empty', () => {
+  assert.strictEqual(EditFlow.levelLocked({ l1: 'a' }, 'l2'), false);
+  assert.strictEqual(EditFlow.levelLocked({}, 'l2'), true);
+  assert.strictEqual(EditFlow.levelLocked({ l1: 'a', l2: 'b' }, 'l4'), true);
+  assert.strictEqual(EditFlow.levelLocked({ l1: 'a', l2: 'b', l3: 'c' }, 'l4'), false);
+  assert.strictEqual(EditFlow.levelLocked({}, 'l1'), false);
+  assert.strictEqual(EditFlow.levelLocked({}, 'bogus'), false);
+});
+
+test('navStepsFor excludes locked punk levels', () => {
+  const rec = { l1: 'a' };
+  const steps = EditFlow.navStepsFor(rec, {});
+  assert.ok(steps.includes('punk:l2'));
+  assert.ok(!steps.includes('punk:l3'));
+  const empty = EditFlow.navStepsFor({}, {});
+  assert.deepStrictEqual(empty.filter(s => s.startsWith('punk:')), ['punk:l1']);
+});
+
+test('nextUnlockedStep skips locked levels forward and backward', () => {
+  const rec = { l1: 'a' };
+  assert.strictEqual(EditFlow.nextUnlockedStep('punk:l2', false, rec), 'title');
+  assert.strictEqual(EditFlow.nextUnlockedStep('punk:l1', true, rec), 'end');
+  assert.strictEqual(EditFlow.nextUnlockedStep('punk:l5', false, rec), 'title');
+});
