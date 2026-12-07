@@ -77,22 +77,8 @@ function setView(v) {
 }
 
 // ---------- rendering ----------
-function matchesSearch(r) {
-  if (!searchQuery) return true;
-  const q = searchQuery.toLowerCase();
-  const hay = [r.date, r.title, r.note, ...LEVELS.map(l => r[l])].filter(Boolean).join(' ').toLowerCase();
-  return hay.includes(q);
-}
-
-function filteredRecords() {
-  return records.filter(r => (!filterDate || r.date === filterDate) && matchesSearch(r));
-}
-
 function sortedRecords() {
-  if (filterDate) {
-    return [...filteredRecords()].sort((a, b) => (parseTime(a.start) ?? Infinity) - (parseTime(b.start) ?? Infinity));
-  }
-  return [...filteredRecords()].sort((a, b) => b.date.localeCompare(a.date) || (parseTime(b.start) ?? 0) - (parseTime(a.start) ?? 0));
+  return Records.filterAndSort(records, { filterDate, searchQuery });
 }
 
 function renderHeader() {
@@ -420,46 +406,7 @@ function renderAggregation() {
   }
 
   // レベルをまたいで一貫したスケールにするため、全階層の最大値を共通に使う
-  const computeChartMax = (level, recs) => {
-    const rows = Aggregate.byDuration(recs, level);
-    let m = rows.reduce((a, [, v]) => Math.max(a, v), 0);
-    const idx = LEVELS.indexOf(level);
-    const nextLevel = LEVELS[idx + 1] || null;
-    if (nextLevel) {
-      for (const [k] of rows) {
-        const childRecs = recs.filter(r => (r[level] || '(未分類)') === k);
-        m = Math.max(m, computeChartMax(nextLevel, childRecs));
-      }
-    }
-    return m;
-  };
-  const chartMax = Math.max(1, computeChartMax(colorLevel, inRange));
-
-  const renderTreeLevel = (level, recs, depth) => {
-    const idx = LEVELS.indexOf(level);
-    const nextLevel = LEVELS[idx + 1] || null;
-    const rows = Aggregate.byDuration(recs, level);
-    if (!rows.length) return '';
-    const max = chartMax;
-    let html = '';
-    for (const [k, v] of rows) {
-      const nodeKey = `${level}:${k}`;
-      const isOpen = expanded.has(nodeKey);
-      const canDrill = !!nextLevel;
-      html += `
-      <div class="bar-row${canDrill ? ' drillable' : ''}" data-key="${escapeHtml(nodeKey)}" data-depth="${depth}" style="--ind:${depth * 28}px">
-        <span class="tree-toggle">${canDrill ? (isOpen ? '▾' : '▸') : '·'}</span>
-        <div class="bar-label" style="padding-left:var(--ind)" title="${escapeHtml(k)}">${escapeHtml(k)}</div>
-        <div class="bar-track"><div class="bar-fill" style="width:${Math.max(2, v / max * 100)}%;background:${colorForValue(level, k)}"></div></div>
-        <div class="bar-value">${fmtDuration(v)}</div>
-      </div>`;
-      if (canDrill && isOpen) {
-        const childRecs = recs.filter(r => (r[level] || '(未分類)') === k);
-        html += `<div class="tree-children">${renderTreeLevel(nextLevel, childRecs, depth + 1)}</div>`;
-      }
-    }
-    return html;
-  };
+  const { html: chartHtml } = Tree.buildTreeHtml({ level: colorLevel, recs: inRange, expanded });
 
   const trendSectionHidden = aggPeriod === 'day';
   $('trend-title').hidden = trendSectionHidden;
@@ -476,7 +423,6 @@ function renderAggregation() {
   renderGantt(start, end, inRange);
   renderLegend(inRange);
 
-  const chartHtml = renderTreeLevel(colorLevel, inRange, 0);
   const resetBtn = expanded.size ? '<button id="btn-tree-collapse" type="button">展開をすべて閉じる</button>' : '';
   $('agg-chart').innerHTML = resetBtn + (chartHtml || '<p class="footer-note">該当する記録がありません</p>');
 
@@ -681,27 +627,19 @@ function exportJson() {
 }
 
 function exportJsonText() {
-  const data = { version: 1, exportedAt: new Date().toISOString(), records };
-  return JSON.stringify(data, null, 2);
+  return Transfer.serializeRecords(records);
 }
 
 function importFromText(text) {
-    try {
-      const data = JSON.parse(text);
-      const arr = Array.isArray(data) ? data : data.records;
-      if (!Array.isArray(arr)) throw new Error('records が見つかりません');
-      const map = new Map(records.map(r => [r.id, r]));
-      for (const r of arr) {
-        if (!r || !r.date) continue;
-        map.set(r.id || uid(), { ...r, id: r.id || uid() });
-      }
-      records = [...map.values()];
-      save();
-      render();
-      alert(`${arr.length}件のインポート処理を行いました`);
-    } catch (err) {
-      alert('JSON の読み込みに失敗しました: ' + err.message);
-    }
+  try {
+    const { records: merged, count } = Transfer.mergeImported(records, text);
+    records = merged;
+    save();
+    render();
+    alert(`${count}件のインポート処理を行いました`);
+  } catch (err) {
+    alert('JSON の読み込みに失敗しました: ' + err.message);
+  }
 }
 
 function importJson(file) {
