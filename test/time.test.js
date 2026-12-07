@@ -65,3 +65,7 @@ test('fmtDate: same-year omits year as m/d, other years show yyyy/mm/dd', () => 
   assert.strictEqual(Time.fmtDate('2025-12-06'), '2025/12/06');
   assert.strictEqual(Time.fmtDate(''), '');
 });
+
+test('daysInRange iterates inclusive range', () => {
+  assert.deepStrictEqual(Time.daysInRange('2026-11-01', '2026-11-03'), ['2026-11-01', '2026-11-02', '2026-11-03']);
+});

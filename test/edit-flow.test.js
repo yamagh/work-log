@@ -41,3 +41,30 @@ test('validateEdit: start/end normalizes via parseTime/fmtTime', () => {
 test('validateEdit: title/note trims', () => {
   assert.deepStrictEqual(EditFlow.validateEdit('title', '  hello  ', deps), { ok: true, normalized: 'hello' });
 });
+
+test('navSteps excludes date when filterDate active and no search', () => {
+  const all = EditFlow.navSteps({});
+  assert.ok(all.includes('date'));
+  const filtered = EditFlow.navSteps({ filterDate: '2026-11-09', searchQuery: '' });
+  assert.ok(!filtered.includes('date'));
+  assert.ok(filtered.includes('start'));
+  const withSearch = EditFlow.navSteps({ filterDate: '2026-11-09', searchQuery: 'x' });
+  assert.ok(withSearch.includes('date'));
+});
+
+test('defaultStep and hidesDateColumn', () => {
+  assert.strictEqual(EditFlow.defaultStep({}), 'date');
+  assert.strictEqual(EditFlow.defaultStep({ filterDate: '2026-11-09', searchQuery: '' }), 'start');
+  assert.strictEqual(EditFlow.hidesDateColumn({ filterDate: '2026-11-09', searchQuery: 'x' }), false);
+  assert.strictEqual(EditFlow.hidesDateColumn({ filterDate: '2026-11-09', searchQuery: '' }), true);
+});
+
+test('stepValue reads punk level and plain fields', () => {
+  const rec = { date: '2026-11-09', start: '0900', end: '1100', title: 't', l1: 'a', l3: 'b' };
+  assert.strictEqual(EditFlow.stepValue(rec, 'punk:l1'), 'a');
+  assert.strictEqual(EditFlow.stepValue(rec, 'punk:l3'), 'b');
+  assert.strictEqual(EditFlow.stepValue(rec, 'date'), '2026-11-09');
+  assert.strictEqual(EditFlow.stepValue(rec, 'title'), 't');
+  assert.strictEqual(EditFlow.stepValue(rec, 'note'), '');
+  assert.strictEqual(EditFlow.stepValue(rec, 'bogus'), '');
+});

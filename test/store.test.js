@@ -63,3 +63,45 @@ test('loadTimelineRange rejects inverted ranges', () => {
   const s = fakeStorage({ 'work-log-timeline-range': JSON.stringify({ start: '1200', end: '0600' }) });
   assert.deepStrictEqual(Store.loadTimelineRange(s, Time.parseTime), { start: 540, end: 1080 });
 });
+
+function fakeStorageWithKeys(init) {
+  const map = new Map(Object.entries(init || {}));
+  const api = {
+    getItem: k => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: k => map.delete(k),
+    key: i => [...map.keys()][i] ?? null,
+  };
+  Object.defineProperty(api, 'length', { get: () => map.size });
+  return api;
+}
+
+test('loadView/saveView round-trip with fallback', () => {
+  assert.strictEqual(Store.loadView(fakeStorage()), 'list');
+  const s = fakeStorage();
+  Store.saveView(s, 'agg');
+  assert.strictEqual(Store.loadView(s), 'agg');
+  Store.saveView(s, 'bogus');
+  assert.strictEqual(Store.loadView(s), 'list');
+});
+
+test('loadTheme/saveTheme round-trip with fallback', () => {
+  assert.strictEqual(Store.loadTheme(fakeStorage()), 'light');
+  const s = fakeStorage();
+  Store.saveTheme(s, 'dark');
+  assert.strictEqual(Store.loadTheme(s), 'dark');
+  Store.saveTheme(s, 'bogus');
+  assert.strictEqual(Store.loadTheme(s), 'light');
+});
+
+test('clearAll removes only work-log-* keys', () => {
+  const s = fakeStorageWithKeys({
+    'work-log-records-v1': '[]',
+    'work-log-view': 'agg',
+    'other-app-key': 'keep',
+  });
+  Store.clearAll(s);
+  assert.strictEqual(s.getItem('work-log-records-v1'), null);
+  assert.strictEqual(s.getItem('work-log-view'), null);
+  assert.strictEqual(s.getItem('other-app-key'), 'keep');
+});

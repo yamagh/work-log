@@ -51,3 +51,26 @@ test('overlapping bars share lanes correctly', () => {
   assert.notStrictEqual(m.rows[0].bars[0].topPx, m.rows[0].bars[1].topPx);
   assert.strictEqual(m.rows[0].heightPx, 2 * 12 + 8);
 });
+
+test('ganttBars clamps to range and assigns lanes', () => {
+  const range = { start: 8 * 60, end: 18 * 60 };
+  const bars = Gantt.ganttBars([
+    { id: 'a', date: '2026-11-09', start: '0700', end: '0900' },  // clamped start to 08:00
+    { id: 'b', date: '2026-11-09', start: '0800', end: '1000' },  // overlaps first → lane 1
+    { id: 'c', date: '2026-11-09', start: '1000', end: '1100' },  // after first → lane 0
+    { id: 'd', date: '2026-11-09', start: '1900', end: '2000' },  // outside range → dropped
+  ], range);
+  assert.strictEqual(bars.length, 3);
+  assert.strictEqual(bars[0].s, 8 * 60);
+  assert.strictEqual(bars[0].lane, 0);
+  assert.strictEqual(bars[1].lane, 1);
+  assert.strictEqual(bars[2].lane, 0);
+});
+
+test('axisTicks and gridTicks', () => {
+  const range = { start: 0, end: 1440 };
+  const axis = Gantt.axisTicks(range);
+  assert.strictEqual(axis[0], 0);
+  assert.strictEqual(axis[axis.length - 1], 1440);
+  assert.strictEqual(Gantt.gridTicks(range).length, 96); // 0..1425
+});

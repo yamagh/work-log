@@ -43,3 +43,16 @@ test('buildTreeHtml returns empty html for empty input', () => {
   assert.strictEqual(html, '');
   assert.strictEqual(max, 1);
 });
+
+test('buildTreeModel returns structured rows with children', () => {
+  const { max, rows } = Tree.buildTreeModel({ level: 'l1', recs, expanded: new Set(['l1:A']) });
+  assert.ok(max >= 300);
+  const a = rows.find(n => n.label === 'A');
+  assert.strictEqual(a.canDrill, true);
+  assert.strictEqual(a.isOpen, true);
+  assert.ok(a.children.length > 0);
+  assert.strictEqual(a.children[0].level, 'l2');
+  const b = rows.find(n => n.label === 'B');
+  assert.strictEqual(b.isOpen, false);
+  assert.deepStrictEqual(b.children, []);
+});

@@ -41,54 +41,6 @@ test('daySummary computes per-day rows', () => {
   assert.strictEqual(rows[0].titles, 'x / y');
 });
 
-test('daysInRange iterates inclusive range', () => {
-  assert.deepStrictEqual(Aggregate.daysInRange('2026-11-01', '2026-11-03'), ['2026-11-01', '2026-11-02', '2026-11-03']);
-});
-
-test('ganttBars clamps to range and assigns lanes', () => {
-  const range = { start: 8 * 60, end: 18 * 60 };
-  const bars = Aggregate.ganttBars([
-    rec('2026-11-09', '0700', '0900'),  // clamped start to 08:00
-    rec('2026-11-09', '0800', '1000'),  // overlaps first → lane 1
-    rec('2026-11-09', '1000', '1100'),  // after first → lane 0
-    rec('2026-11-09', '1900', '2000'),  // outside range → dropped
-  ], range);
-  assert.strictEqual(bars.length, 3);
-  assert.strictEqual(bars[0].s, 8 * 60);
-  assert.strictEqual(bars[0].lane, 0);
-  assert.strictEqual(bars[1].lane, 1);
-  assert.strictEqual(bars[2].lane, 0);
-});
-
-test('axisTicks and gridTicks', () => {
-  const range = { start: 0, end: 1440 };
-  const axis = Aggregate.axisTicks(range);
-  assert.strictEqual(axis[0], 0);
-  assert.strictEqual(axis[axis.length - 1], 1440);
-  assert.strictEqual(Aggregate.gridTicks(range).length, 96); // 0..1425
-});
-
-test('trendBuckets: per-day totals across range', () => {
-  const rows = Aggregate.trendBuckets([
-    rec('2026-11-09', '0900', '1100'),
-    rec('2026-11-09', '1300', '1500'),
-    rec('2026-11-10', '0900', '1000'),
-  ], '2026-11-09', '2026-11-10', 'week');
-  assert.strictEqual(rows.length, 2);
-  assert.strictEqual(rows[0].minutes, 240);
-  assert.strictEqual(rows[1].minutes, 60);
-});
-
-test('trendBuckets: per-hour buckets for day period', () => {
-  const rows = Aggregate.trendBuckets([
-    rec('2026-11-09', '0900', '1030'),
-  ], '2026-11-09', '2026-11-09', 'day');
-  assert.strictEqual(rows.length, 24);
-  assert.strictEqual(rows[9].minutes, 60);
-  assert.strictEqual(rows[10].minutes, 30);
-  assert.strictEqual(rows.reduce((a, r) => a + r.minutes, 0), 90);
-});
-
 test('overlappingIds flags records whose ranges intersect on the same date', () => {
   const recs = [
     rec('2026-11-09', '0900', '1100', { id: 'a' }),

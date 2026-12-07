@@ -38,10 +38,10 @@ let page = 1;
 const PAGE_SIZE = 20;
 let tableWide = Store.loadTableWide(localStorage);
 let timelineRange = Store.loadTimelineRange(localStorage, parseTimeFull);
-let view = localStorage.getItem('work-log-view') || 'list'; // 'list' | 'agg'
+let view = Store.loadView(localStorage); // 'list' | 'agg'
 
 // ---------- theme ----------
-let theme = localStorage.getItem('work-log-theme') || 'light';
+let theme = Store.loadTheme(localStorage);
 function applyTheme() {
   document.documentElement.dataset.theme = theme;
   const btn = $('btn-theme');
@@ -63,13 +63,8 @@ function focusCell(id, field, { select = false } = {}) {
 }
 
 
-function navSteps() {
-  // 水平移動の対象セル。時間列は編集不可なのでスキップ。基準日フィルタ時は date 列非表示なので除く
-  const steps = ['date', 'start', 'end', ...LEVELS.map(l => `punk:${l}`), 'title'];
-  if (filterDate && !searchQuery) return steps.filter(s => s !== 'date');
-  return steps;
-}
-function defaultStep() { return (filterDate && !searchQuery) ? 'start' : 'date'; }
+const navSteps = () => EditFlow.navSteps({ filterDate, searchQuery });
+const defaultStep = () => EditFlow.defaultStep({ filterDate, searchQuery });
 function currentStep() {
   const steps = navSteps();
   return steps.includes(selectedStep) ? selectedStep : defaultStep();
@@ -87,7 +82,7 @@ function scrollRowIntoView(id) {
 // ---------- view switching ----------
 function setView(v) {
   view = v;
-  localStorage.setItem('work-log-view', v);
+  Store.saveView(localStorage, v);
   $('list-section').hidden = v !== 'list';
   $('agg-section').hidden = v !== 'agg';
   $('btn-view-list').classList.toggle('active', v === 'list');
@@ -118,7 +113,7 @@ function renderList() {
   $('filter-date').value = filterDate;
   const si = $('search-input'); if (si.value !== searchQuery) si.value = searchQuery;
   $('btn-filter-clear').hidden = !filterDate;
-  $('record-table').classList.toggle('filtering', !!filterDate && !searchQuery);
+  $('record-table').classList.toggle('filtering', EditFlow.hidesDateColumn({ filterDate, searchQuery }));
 
   const overlapIds = Aggregate.overlappingIds(sorted);
   const banner = $('overlap-banner');
@@ -487,7 +482,7 @@ function render() {
 function renderTrend(start, end, inRange, avgPerDay = 0, baseline = 0) {
   const el = $('agg-trend');
   el.innerHTML = '';
-  const raw = Aggregate.trendBuckets(inRange, start, end, aggPeriod);
+  const raw = Trend.trendBuckets(inRange, start, end, aggPeriod);
   const { empty, svg, notes } = Trend.buildTrend({ raw, period: aggPeriod, today: todayStr(), avgPerDay, baseline });
   if (empty) {
     el.innerHTML = '<p class="footer-note">該当する記録がありません</p>';
@@ -704,11 +699,7 @@ async function readJsonFromClipboard() {
 
 
 // ---------- cell copy/paste ----------
-function cellValueFor(rec, step) {
-  if (step.startsWith('punk:')) return rec[step.slice(5)] || '';
-  if (step === 'date' || step === 'start' || step === 'end' || step === 'title') return rec[step] || '';
-  return '';
-}
+const cellValueFor = (rec, step) => EditFlow.stepValue(rec, step);
 
 async function copyCellValue() {
   const rec = records.find(r => r.id === selectedId);
@@ -781,9 +772,7 @@ function saveSettings() {
 }
 $('btn-clear-data').addEventListener('click', () => {
   if (!confirm('全ての記録と設定を削除しますか？\nこの操作は取り消せません。')) return;
-  for (const key of Object.keys(localStorage)) {
-    if (key.startsWith('work-log-')) localStorage.removeItem(key);
-  }
+  Store.clearAll(localStorage);
   records = [];
   selectedId = null;
   editing = null;
@@ -806,14 +795,12 @@ $('btn-clear-data').addEventListener('click', () => {
   setView('list');
   render();
   // render/setView/setTableWide re-save defaults; wipe them so storage is truly empty
-  for (const key of Object.keys(localStorage)) {
-    if (key.startsWith('work-log-')) localStorage.removeItem(key);
-  }
+  Store.clearAll(localStorage);
 });
 
 $('btn-theme').addEventListener('click', () => {
   theme = theme === 'dark' ? 'light' : 'dark';
-  localStorage.setItem('work-log-theme', theme);
+  Store.saveTheme(localStorage, theme);
   applyTheme();
 });
 $('btn-help').addEventListener('click', () => $('help-modal').hidden = false);
