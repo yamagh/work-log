@@ -871,9 +871,11 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'Enter') {
     if (selectedId) {
-      editing = { id: selectedId, field: 'date' };
+      const field = (filterDate && !searchQuery) ? 'start' : 'date';
+      editing = { id: selectedId, field };
+      lastStep = field;
       renderList();
-      focusCell(selectedId, 'date');
+      focusCell(selectedId, field);
     } else {
       newRecord();
     }
