@@ -702,6 +702,48 @@ async function readJsonFromClipboard() {
   importFromText(text);
 }
 
+
+// ---------- cell copy/paste ----------
+function cellValueFor(rec, step) {
+  if (step.startsWith('punk:')) return rec[step.slice(5)] || '';
+  if (step === 'date' || step === 'start' || step === 'end' || step === 'title') return rec[step] || '';
+  return '';
+}
+
+async function copyCellValue() {
+  const rec = records.find(r => r.id === selectedId);
+  if (!rec) return;
+  const step = currentStep();
+  const value = cellValueFor(rec, step);
+  try {
+    await navigator.clipboard.writeText(value);
+  } catch (err) {
+    alert('クリップボードへのコピーに失敗しました: ' + err.message);
+  }
+}
+
+async function pasteCellValue() {
+  const rec = records.find(r => r.id === selectedId);
+  if (!rec) return;
+  const step = currentStep();
+  const field = EditFlow.stepField(step);
+  const level = EditFlow.stepLevel(step);
+  let text;
+  try {
+    text = await navigator.clipboard.readText();
+  } catch (err) {
+    alert('クリップボードの読み取りに失敗しました: ' + err.message);
+    return;
+  }
+  const result = EditFlow.validateEdit(field, text, { parseTime, fmtTime });
+  if (!result.ok) { alert(result.error); return; }
+  if (field === 'punk') rec[level] = result.normalized;
+  else rec[field] = result.normalized;
+  save();
+  renderList();
+  renderAggregation();
+}
+
 // ---------- events ----------
 $('btn-new').addEventListener('click', newRecord);
 $('btn-export').addEventListener('click', exportJson);
@@ -814,6 +856,15 @@ document.addEventListener('keydown', e => {
   if (e.key === '?' && !isTypingTarget(e)) { $('help-modal').hidden = false; return; }
   if (editing) return; // let cell editor handle keys
   if (isTypingTarget(e)) return;
+  if (mod && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'v') && view === 'list' && selectedId && !isTypingTarget(e)) {
+    const rec = records.find(r => r.id === selectedId);
+    if (rec) {
+      e.preventDefault();
+      if (e.key.toLowerCase() === 'c') copyCellValue();
+      else pasteCellValue();
+      return;
+    }
+  }
 
   if (e.key === 'j' || e.key === 'J' || e.key === 'k' || e.key === 'K') {
     e.preventDefault();
