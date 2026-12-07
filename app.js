@@ -866,12 +866,12 @@ document.addEventListener('keydown', e => {
     }
   }
 
-  if (e.key === 'j' || e.key === 'J' || e.key === 'k' || e.key === 'K') {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
     const sorted = sortedRecords();
     if (!sorted.length) return;
     let idx = sorted.findIndex(r => r.id === selectedId);
-    if (e.key === 'j' || e.key === 'J') idx = idx < 0 ? 0 : Math.min(idx + 1, sorted.length - 1);
+    if (e.key === 'ArrowDown') idx = idx < 0 ? 0 : Math.min(idx + 1, sorted.length - 1);
     else idx = idx < 0 ? 0 : Math.max(idx - 1, 0);
     selectedId = sorted[idx].id;
     page = Math.floor(idx / PAGE_SIZE) + 1;
@@ -879,7 +879,7 @@ document.addEventListener('keydown', e => {
     scrollRowIntoView(selectedId);
     return;
   }
-  if ((e.key === 'h' || e.key === 'H' || e.key === 'l' || e.key === 'L') && view === 'list') {
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && view === 'list') {
     e.preventDefault();
     const sorted = sortedRecords();
     if (!sorted.length) return;
@@ -890,7 +890,7 @@ document.addEventListener('keydown', e => {
     const steps = navSteps();
     const cur = currentStep();
     const idx = steps.indexOf(cur);
-    const next = e.key === 'h' || e.key === 'H' ? idx - 1 : idx + 1;
+    const next = e.key === 'ArrowLeft' ? idx - 1 : idx + 1;
     if (next >= 0 && next < steps.length) selectedStep = steps[next];
     renderList();
     return;
