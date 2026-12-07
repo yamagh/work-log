@@ -26,6 +26,7 @@ function saveTimelineRange() { Store.saveTimelineRange(localStorage, timelineRan
 
 let records = load();
 let selectedId = null;
+let selectedStep = null; // セル選択（スプレッドシート風）: 'date'|'start'|'end'|'punk:l1'..'punk:l5'|'title'
 let editing = null; // { id, field, level }
 let lastStep = null; // 'date' | 'start' | ... | 'punk:l1' | ... 最後に編集したステップ
 let aggPeriod = Store.loadAggPeriod(localStorage);
@@ -59,6 +60,23 @@ function focusCell(id, field, { select = false } = {}) {
   const cell = row && row.querySelector(`td[data-field="${tdField}"] input`);
   if (cell) { cell.focus(); if (select) cell.select?.(); }
   return row;
+}
+
+
+function navSteps() {
+  // 水平移動の対象セル。時間列は編集不可なのでスキップ。基準日フィルタ時は date 列非表示なので除く
+  const steps = ['date', 'start', 'end', ...LEVELS.map(l => `punk:${l}`), 'title'];
+  if (filterDate && !searchQuery) return steps.filter(s => s !== 'date');
+  return steps;
+}
+function defaultStep() { return (filterDate && !searchQuery) ? 'start' : 'date'; }
+function currentStep() {
+  const steps = navSteps();
+  return steps.includes(selectedStep) ? selectedStep : defaultStep();
+}
+function setCellSelection(step) {
+  const steps = navSteps();
+  selectedStep = steps.includes(step) ? step : defaultStep();
 }
 
 function scrollRowIntoView(id) {
@@ -145,6 +163,7 @@ function renderList() {
       if (e.target.closest('input')) return;
       if (e.target.closest('td.editable')) return; // handled by cell
       selectedId = r.id;
+      if (!selectedStep) selectedStep = defaultStep();
       renderList();
     });
     tbody.appendChild(tr);
@@ -158,10 +177,12 @@ function tdEditable(rec, field, value) {
     td.appendChild(buildEditor(rec, field, value));
   } else {
     td.classList.add('editable');
+    if (rec.id === selectedId && currentStep() === field) td.classList.add('cell-selected');
     td.textContent = value || '';
     td.title = value || '（クリックして編集）';
     td.addEventListener('click', () => {
       selectedId = rec.id;
+      setCellSelection(field);
       editing = { id: rec.id, field };
       lastStep = field;
       renderList();
@@ -175,6 +196,7 @@ function tdTitleNote(rec) {
   const td = document.createElement('td');
   td.dataset.field = 'title-note';
   td.classList.add('editable', 'title-note-cell');
+  if (rec.id === selectedId && currentStep() === 'title' && !editing) td.classList.add('cell-selected');
   const isEditing = editing && editing.id === rec.id && (editing.field === 'title' || editing.field === 'note');
   for (const field of ['title', 'note']) {
     const isActive = isEditing && editing.field === field;
@@ -193,6 +215,7 @@ function tdTitleNote(rec) {
       line.addEventListener('click', e => {
         e.stopPropagation();
         selectedId = rec.id;
+        setCellSelection('title');
         editing = { id: rec.id, field };
         lastStep = field;
         renderList();
@@ -205,6 +228,7 @@ function tdTitleNote(rec) {
   td.addEventListener('click', e => {
     if (e.target.closest('.tn-line') || e.target.closest('input')) return;
     selectedId = rec.id;
+    setCellSelection('title');
     editing = { id: rec.id, field: 'title' };
     lastStep = 'title';
     renderList();
@@ -236,9 +260,11 @@ function tdPunk(rec) {
       seg.dataset.level = lv;
       seg.textContent = rec[lv] || '—';
       seg.title = `${lv.toUpperCase()}: ${rec[lv] || '（空）'}（クリックして編集）`;
+      if (rec.id === selectedId && currentStep() === `punk:${lv}` && !editing) seg.classList.add('cell-selected');
       seg.addEventListener('click', e => {
         e.stopPropagation();
         selectedId = rec.id;
+        setCellSelection(`punk:${lv}`);
         editing = { id: rec.id, field: 'punk', level: lv };
         lastStep = `punk:${lv}`;
         renderList();
@@ -251,6 +277,7 @@ function tdPunk(rec) {
     td.addEventListener('click', e => {
       if (e.target.closest('.punk-seg')) return;
       selectedId = rec.id;
+      setCellSelection('punk:l1');
       editing = { id: rec.id, field: 'punk', level: 'l1' };
       lastStep = 'punk:l1';
       renderList();
@@ -309,6 +336,7 @@ function moveToNextCell(rec, field, backwards, level) {
   if (next) {
     editing = { id: rec.id, field: EditFlow.stepField(next), level: EditFlow.stepLevel(next) };
     lastStep = next;
+    selectedStep = next === 'note' ? 'title' : next;
     renderList();
     focusCell(rec.id, editing.field, { select: true });
   } else {
@@ -331,6 +359,7 @@ function commitEdit(rec, field, raw) {
   if (field === 'punk') {
     const level = (editing && editing.id === rec.id && editing.level) || 'l1';
     lastStep = `punk:${level}`;
+    selectedStep = lastStep;
     rec[level] = value;
     save();
     editing = null;
@@ -341,6 +370,7 @@ function commitEdit(rec, field, raw) {
   }
   rec[field] = value;
   lastStep = field;
+  selectedStep = field === 'title' || field === 'note' ? 'title' : field;
   save();
   editing = null;
   selectedId = rec.id;
@@ -586,6 +616,7 @@ function newRecord() {
   page = 1;
   const initialField = startInit ? 'end' : 'start';
   editing = { id: rec.id, field: initialField };
+  selectedStep = initialField;
   render();
   focusCell(rec.id, initialField);
   scrollRowIntoView(rec.id);
@@ -600,6 +631,7 @@ function duplicateRecord(id) {
   selectedId = copy.id;
   page = 1;
   editing = { id: copy.id, field: 'start' };
+  selectedStep = 'start';
   render();
   focusCell(copy.id, 'start');
   scrollRowIntoView(copy.id);
@@ -796,6 +828,22 @@ document.addEventListener('keydown', e => {
     scrollRowIntoView(selectedId);
     return;
   }
+  if ((e.key === 'h' || e.key === 'H' || e.key === 'l' || e.key === 'L') && view === 'list') {
+    e.preventDefault();
+    const sorted = sortedRecords();
+    if (!sorted.length) return;
+    if (!selectedId || !sorted.some(r => r.id === selectedId)) {
+      selectedId = sorted[0].id;
+      selectedStep = defaultStep();
+    }
+    const steps = navSteps();
+    const cur = currentStep();
+    const idx = steps.indexOf(cur);
+    const next = e.key === 'h' || e.key === 'H' ? idx - 1 : idx + 1;
+    if (next >= 0 && next < steps.length) selectedStep = steps[next];
+    renderList();
+    return;
+  }
   if (e.key === 'Tab' && selectedId && view === 'list') {
     e.preventDefault();
     const rec = records.find(r => r.id === selectedId);
@@ -809,9 +857,11 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'Enter') {
     if (selectedId) {
-      const field = (filterDate && !searchQuery) ? 'start' : 'date';
-      editing = { id: selectedId, field };
-      lastStep = field;
+      const step = currentStep();
+      const field = EditFlow.stepField(step);
+      const level = EditFlow.stepLevel(step);
+      editing = { id: selectedId, field, level };
+      lastStep = step;
       renderList();
       focusCell(selectedId, field);
     } else {
