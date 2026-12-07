@@ -103,6 +103,7 @@ function renderHeader() {
 }
 
 function renderList() {
+  renderDatalists();
   renderHeader();
   const tbody = $('record-tbody');
   tbody.innerHTML = '';
@@ -350,7 +351,6 @@ function commitEdit(rec, field, raw) {
     selectedId = rec.id;
     renderList();
     renderAggregation();
-    renderDatalists();
     return;
   }
   rec[field] = value;
@@ -360,14 +360,25 @@ function commitEdit(rec, field, raw) {
   selectedId = rec.id;
   renderList();
   renderAggregation();
-  renderDatalists();
 }
 
 function renderDatalists() {
+  const editingRec = editing && editing.field === 'punk' ? records.find(r => r.id === editing.id) : null;
   for (const lv of LEVELS) {
     const dl = $(`dl-${lv}`);
     dl.innerHTML = '';
-    const vals = [...new Set(records.map(r => r[lv]).filter(Boolean))].sort();
+    let vals;
+    if (editingRec && editing.level === lv) {
+      // 編集中のレベルは、上位レベルの組み合わせが編集対象レコードと一致する記録の値のみ候補にする
+      const idx = LEVELS.indexOf(lv);
+      const upper = LEVELS.slice(0, idx);
+      vals = [...new Set(records
+        .filter(r => upper.every(u => (r[u] || '') === (editingRec[u] || '')))
+        .map(r => r[lv])
+        .filter(Boolean))].sort();
+    } else {
+      vals = [...new Set(records.map(r => r[lv]).filter(Boolean))].sort();
+    }
     for (const v of vals) {
       const o = document.createElement('option');
       o.value = v;
@@ -490,7 +501,6 @@ function setTableWide(v) {
 function render() {
   savePrefs();
   renderList();
-  renderDatalists();
   renderAggregation();
 }
 
