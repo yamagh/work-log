@@ -74,3 +74,13 @@ test('axisTicks and gridTicks', () => {
   assert.strictEqual(axis[axis.length - 1], 1440);
   assert.strictEqual(Gantt.gridTicks(range).length, 96); // 0..1425
 });
+
+test('display range expands to fit records outside configured range', () => {
+  const range = { start: 9 * 60, end: 18 * 60 };
+  const recs = [rec('2026-12-06', '0700', '2000', { l1: 'a' })];
+  const m = Gantt.buildGanttModel({ start: '2026-12-06', end: '2026-12-06', inRange: recs, range, colorLevel: 'l1' });
+  assert.strictEqual(m.empty, false);
+  const bar = m.rows[0].bars[0];
+  assert.strictEqual(bar.leftPct, 0);
+  assert.strictEqual(bar.widthPct, 100);
+});
