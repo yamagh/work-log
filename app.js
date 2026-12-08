@@ -39,6 +39,16 @@ const PAGE_SIZE = 20;
 let tableWide = Store.loadTableWide(localStorage);
 let timelineRange = Store.loadTimelineRange(localStorage, parseTimeFull);
 let view = Store.loadView(localStorage); // 'list' | 'agg'
+// 視覚選択: null | { mode: 'cell'|'row', anchorId, anchorStep, focusId, focusStep }
+let visual = null;
+// アンドゥスタック（最大50）
+let undoStack = [];
+// ソートモード: 'date-desc' | 'date-asc' | 'start-asc' | 'duration-desc'
+let sortMode = 'date-desc';
+const SORT_MODES = ['date-desc', 'date-asc', 'start-asc', 'duration-desc'];
+const SORT_LABELS = { 'date-desc': '日付降順', 'date-asc': '日付昇順', 'start-asc': '開始時刻昇順', 'duration-desc': '時間降順' };
+// 2キーシーケンス用（gg/dd）
+let seqKey = null, seqTime = 0;
 
 // ---------- theme ----------
 let theme = Store.loadTheme(localStorage);
@@ -83,6 +93,162 @@ function scrollRowIntoView(id) {
   if (row) row.scrollIntoView({ block: 'nearest' });
 }
 
+// ---------- visual selection helpers ----------
+function sortedRecordsRaw() {
+  return Records.filterAndSort(records, { filterDate, searchQuery });
+}
+
+function sortedRecords() {
+  const filtered = sortedRecordsRaw();
+  if (sortMode === 'date-desc') return filtered;
+  const dur = r => Aggregate.durationOf(r) ?? -1;
+  const cmp = {
+    'date-asc': (a, b) => a.date.localeCompare(b.date) || (parseTime(a.start) ?? Infinity) - (parseTime(b.start) ?? Infinity),
+    'start-asc': (a, b) => (parseTime(a.start) ?? Infinity) - (parseTime(b.start) ?? Infinity) || a.date.localeCompare(b.date),
+    'duration-desc': (a, b) => dur(b) - dur(a),
+  }[sortMode];
+  return cmp ? [...filtered].sort(cmp) : filtered;
+}
+
+function visualInfo() {
+  if (!visual) return null;
+  const sorted = sortedRecords();
+  const steps = navSteps();
+  const aIdx = sorted.findIndex(r => r.id === visual.anchorId);
+  const fIdx = sorted.findIndex(r => r.id === visual.focusId);
+  if (aIdx < 0 || fIdx < 0) return null;
+  const aStep = steps.includes(visual.anchorStep) ? visual.anchorStep : steps[0];
+  const fStep = steps.includes(visual.focusStep) ? visual.focusStep : steps[0];
+  const aI = steps.indexOf(aStep), fI = steps.indexOf(fStep);
+  const rowSet = new Set(), cellSet = new Set();
+  for (let i = Math.min(aIdx, fIdx); i <= Math.max(aIdx, fIdx); i++) {
+    const r = sorted[i];
+    if (!r) continue;
+    if (visual.mode === 'row') { rowSet.add(r.id); }
+    else {
+      for (let j = Math.min(aI, fI); j <= Math.max(aI, fI); j++) cellSet.add(r.id + '|' + steps[j]);
+    }
+  }
+  return { rowSet, cellSet, steps, sorted, aIdx, fIdx };
+}
+
+let currentVisual = null; // レンダリング中の視覚選択情報（renderList で設定）
+
+function enterVisual(mode) {
+  const sorted = sortedRecords();
+  if (!sorted.length) return;
+  const anchorId = selectedId && sorted.some(r => r.id === selectedId) ? selectedId : sorted[0].id;
+  const anchorStep = visualStepFor(anchorId);
+  visual = { mode, anchorId, anchorStep, focusId: anchorId, focusStep: anchorStep };
+  selectedId = anchorId;
+  renderList();
+}
+
+function visualStepFor(id) {
+  const rec = records.find(r => r.id === id);
+  const steps = rec ? EditFlow.navStepsFor(rec, { filterDate, searchQuery }) : navSteps();
+  return steps.includes(selectedStep) ? selectedStep : steps[0];
+}
+
+function exitVisual() {
+  visual = null;
+  seqKey = null;
+  renderList();
+}
+
+function moveVisualFocus(dRow, dStep) {
+  if (!visual) return;
+  const sorted = sortedRecords();
+  const steps = navSteps();
+  let idx = sorted.findIndex(r => r.id === visual.focusId);
+  if (idx < 0) idx = 0;
+  idx = Math.max(0, Math.min(sorted.length - 1, idx + dRow));
+  let sIdx = steps.indexOf(visual.focusStep);
+  if (sIdx < 0) sIdx = 0;
+  sIdx = Math.max(0, Math.min(steps.length - 1, sIdx + dStep));
+  visual.focusId = sorted[idx].id;
+  visual.focusStep = steps[sIdx];
+  selectedId = sorted[idx].id;
+  page = Math.floor(idx / PAGE_SIZE) + 1;
+  renderList();
+  scrollRowIntoView(visual.focusId);
+}
+
+function visualJump(target) {
+  if (!visual) return;
+  const sorted = sortedRecords();
+  if (!sorted.length) return;
+  const idx = target === 'top' ? 0 : sorted.length - 1;
+  visual.focusId = sorted[idx].id;
+  selectedId = sorted[idx].id;
+  page = Math.floor(idx / PAGE_SIZE) + 1;
+  renderList();
+  scrollRowIntoView(visual.focusId);
+}
+
+function visualRows() {
+  const info = visualInfo();
+  if (!info) return [];
+  return info.sorted.filter(r => info.rowSet.has(r.id));
+}
+
+function visualCells() {
+  const info = visualInfo();
+  if (!info) return [];
+  const out = [];
+  for (const r of info.sorted) {
+    for (const step of info.steps) {
+      if (info.cellSet.has(r.id + '|' + step)) out.push({ rec: r, step });
+    }
+  }
+  return out;
+}
+
+// ---------- undo ----------
+function pushUndo(label) {
+  undoStack.push({ label, snapshot: JSON.stringify(records) });
+  if (undoStack.length > 50) undoStack.shift();
+}
+
+function undo() {
+  const item = undoStack.pop();
+  if (!item) { alert('これ以上取り消せません'); return; }
+  records = JSON.parse(item.snapshot);
+  selectedId = null; selectedStep = null; visual = null; lastStep = null; editing = null;
+  save();
+  render();
+}
+
+// ---------- theme toggle / settings / sort ----------
+function toggleTheme() {
+  theme = theme === 'dark' ? 'light' : 'dark';
+  Store.saveTheme(localStorage, theme);
+  applyTheme();
+}
+
+function cycleSort() {
+  const idx = SORT_MODES.indexOf(sortMode);
+  sortMode = SORT_MODES[(idx + 1) % SORT_MODES.length];
+  selectedId = null; visual = null; page = 1;
+  renderList();
+  flashStatus(`ソート: ${SORT_LABELS[sortMode]}`);
+}
+
+let statusTimer = null;
+function flashStatus(text) {
+  let el = $('status-toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'status-toast';
+    el.className = 'status-toast';
+    document.body.appendChild(el);
+  }
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => { el.hidden = true; }, 1600);
+}
+
 // ---------- view switching ----------
 function setView(v) {
   view = v;
@@ -94,10 +260,6 @@ function setView(v) {
 }
 
 // ---------- rendering ----------
-function sortedRecords() {
-  return Records.filterAndSort(records, { filterDate, searchQuery });
-}
-
 function renderHeader() {
   const colgroup = $('record-colgroup');
   colgroup.innerHTML = '<col class="col-date" style="width:110px"><col style="width:70px"><col style="width:70px"><col style="width:90px"><col><col>';
@@ -111,6 +273,7 @@ function renderList() {
   const tbody = $('record-tbody');
   tbody.innerHTML = '';
   const sorted = sortedRecords();
+  currentVisual = visualInfo();
   const total = records.length;
   const filtering = !!filterDate || !!searchQuery;
   $('list-count').textContent = filtering ? `(${sorted.length}件 / ${total}件)` : `(${sorted.length}件)`;
@@ -142,6 +305,7 @@ function renderList() {
     const tr = document.createElement('tr');
     tr.dataset.id = r.id;
     if (r.id === selectedId) tr.classList.add('selected');
+    if (currentVisual && currentVisual.rowSet.has(r.id)) tr.classList.add('visual-row');
     if (editing && editing.id === r.id) tr.classList.add('editing');
     if (overlapIds.has(r.id)) tr.classList.add('overlap');
 
@@ -176,7 +340,7 @@ function tdEditable(rec, field, value) {
     td.appendChild(buildEditor(rec, field, value));
   } else {
     td.classList.add('editable');
-    if (rec.id === selectedId && currentStep(rec) === field) td.classList.add('cell-selected');
+    if ((rec.id === selectedId && currentStep(rec) === field) || (currentVisual && currentVisual.cellSet.has(rec.id + '|' + field))) td.classList.add('cell-selected');
     td.textContent = value || '';
     td.title = value || '（クリックして編集）';
     td.addEventListener('click', () => {
@@ -195,7 +359,7 @@ function tdTitleNote(rec) {
   const td = document.createElement('td');
   td.dataset.field = 'title-note';
   td.classList.add('editable', 'title-note-cell');
-  if (rec.id === selectedId && currentStep(rec) === 'title' && !editing) td.classList.add('cell-selected');
+  if ((rec.id === selectedId && currentStep(rec) === 'title' && !editing) || (currentVisual && currentVisual.cellSet.has(rec.id + '|title'))) td.classList.add('cell-selected');
   const isEditing = editing && editing.id === rec.id && (editing.field === 'title' || editing.field === 'note');
   for (const field of ['title', 'note']) {
     const isActive = isEditing && editing.field === field;
@@ -260,7 +424,7 @@ function tdPunk(rec) {
       seg.textContent = rec[lv] || '—';
       const locked = EditFlow.levelLocked(rec, lv);
       if (locked) seg.classList.add('punk-locked');
-      if (rec.id === selectedId && currentStep(rec) === `punk:${lv}` && !editing) seg.classList.add('cell-selected');
+      if ((rec.id === selectedId && currentStep(rec) === `punk:${lv}` && !editing) || (currentVisual && currentVisual.cellSet.has(rec.id + '|punk:' + lv))) seg.classList.add('cell-selected');
       seg.title = locked ? `${lv.toUpperCase()}: （上位レベルが未入力のためロック中）` : `${lv.toUpperCase()}: ${rec[lv] || '（空）'}（クリックして編集）`;
       seg.addEventListener('click', e => {
         e.stopPropagation();
@@ -368,6 +532,7 @@ function commitEdit(rec, field, raw) {
     refocusEditor(rec.id, field, level0);
     return;
   }
+  pushUndo('edit');
   const value = result.normalized;
   if (field === 'punk') {
     const level = (editing && editing.id === rec.id && editing.level) || 'l1';
@@ -623,6 +788,7 @@ function newRecord() {
     l1: '', l2: '', l3: '', l4: '', l5: '',
     title: '', note: '',
   };
+  pushUndo('new');
   records.push(rec);
   save();
   selectedId = rec.id;
@@ -639,6 +805,7 @@ function duplicateRecord(id) {
   const src = records.find(r => r.id === id);
   if (!src) return;
   const copy = { ...src, id: uid(), date: todayStr(), start: '', end: '', title: src.title ? src.title + ' (複製)' : '' };
+  pushUndo('duplicate');
   records.push(copy);
   save();
   selectedId = copy.id;
@@ -654,6 +821,7 @@ function deleteRecord(id) {
   const src = records.find(r => r.id === id);
   if (!src) return;
   if (!confirm(`削除しますか？\n${src.date} ${src.title}`)) return;
+  pushUndo('delete');
   records = records.filter(r => r.id !== id);
   if (selectedId === id) selectedId = null;
   if (editing && editing.id === id) editing = null;
@@ -716,6 +884,129 @@ async function readJsonFromClipboard() {
 }
 
 
+// ---------- visual mode actions ----------
+async function visualYank() {
+  const info = visualInfo();
+  if (!info) return;
+  if (visual.mode === 'row') {
+    const rows = info.sorted.filter(r => info.rowSet.has(r.id));
+    const text = JSON.stringify(rows, null, 2);
+    try { await navigator.clipboard.writeText(text); flashStatus(`${rows.length}件の記録を yank しました`); }
+    catch (err) { alert('クリップボードへのコピーに失敗しました: ' + err.message); }
+    return;
+  }
+  const cells = visualCells();
+  if (!cells.length) return;
+  const rows = new Map();
+  for (const { rec, step } of cells) {
+    if (!rows.has(rec.id)) rows.set(rec.id, new Map());
+    rows.get(rec.id).set(step, cellValueFor(rec, step));
+  }
+  const lines = [...rows.values()].map(m => [...m.values()].join('\t'));
+  const text = lines.join('\n');
+  try { await navigator.clipboard.writeText(text); flashStatus(`${cells.length}セルを yank しました`); }
+  catch (err) { alert('クリップボードへのコピーに失敗しました: ' + err.message); }
+}
+
+async function visualPaste() {
+  const info = visualInfo();
+  if (!info) return;
+  let text;
+  try { text = await navigator.clipboard.readText(); }
+  catch (err) { alert('クリップボードの読み取りに失敗しました: ' + err.message); return; }
+  if (!text) return;
+  if (visual.mode === 'row') {
+    // JSON を新規記録として追加
+    let parsed;
+    try { parsed = JSON.parse(text); } catch { alert('行モードでは JSON 形式の yank のみ貼り付け可能です'); return; }
+    const rows = Array.isArray(parsed) ? parsed : [parsed];
+    if (!rows.length || typeof rows[0] !== 'object') { alert('JSON の形式が不正です'); return; }
+    pushUndo('visual-paste');
+    const newIds = [];
+    for (const r of rows) {
+      const copy = { ...r, id: uid() };
+      records.push(copy);
+      newIds.push(copy.id);
+    }
+    save();
+    selectedId = newIds[0];
+    page = 1;
+    visual = null;
+    render();
+    flashStatus(`${newIds.length}件の記録を貼り付けました`);
+    return;
+  }
+  // セルモード: TSV を範囲に展開
+  const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter((l, i, a) => !(i === a.length - 1 && l === ''));
+  const cells = visualCells();
+  if (!cells.length) return;
+  const recIds = [...new Set(cells.map(c => c.rec.id))];
+  const stepsInRange = [...new Set(cells.map(c => c.step))];
+  pushUndo('visual-paste');
+  for (let i = 0; i < recIds.length; i++) {
+    const rec = records.find(r => r.id === recIds[i]);
+    const line = lines[i] ?? lines[lines.length - 1] ?? '';
+    const values = line.split('\t');
+    stepsInRange.forEach((step, j) => {
+      const raw = values[j] !== undefined ? values[j] : (values[0] ?? '');
+      applyCellValue(rec, step, raw);
+    });
+  }
+  save();
+  renderList();
+  renderAggregation();
+  flashStatus('貼り付けました');
+}
+
+function applyCellValue(rec, step, raw) {
+  const field = EditFlow.stepField(step);
+  const level = EditFlow.stepLevel(step);
+  const result = EditFlow.validateEdit(field, raw, { parseTime, fmtTime });
+  if (!result.ok) return;
+  if (field === 'punk') {
+    if (EditFlow.levelLocked(rec, level)) return;
+    rec[level] = result.normalized;
+  } else {
+    rec[field] = result.normalized;
+  }
+}
+
+function visualDelete() {
+  const info = visualInfo();
+  if (!info) return;
+  if (visual.mode === 'row') {
+    const rows = info.sorted.filter(r => info.rowSet.has(r.id));
+    if (!rows.length) return;
+    if (!confirm(`選択した ${rows.length}件の記録を削除しますか？`)) return;
+    pushUndo('visual-delete');
+    const ids = new Set(rows.map(r => r.id));
+    records = records.filter(r => !ids.has(r.id));
+    if (selectedId && ids.has(selectedId)) selectedId = null;
+    if (editing && ids.has(editing.id)) editing = null;
+    visual = null;
+    save();
+    render();
+    flashStatus(`${rows.length}件の記録を削除しました`);
+    return;
+  }
+  // セルモード: 範囲内のセルを空にする
+  const cells = visualCells();
+  if (!cells.length) return;
+  pushUndo('visual-clear');
+  for (const { rec, step } of cells) {
+    const field = EditFlow.stepField(step);
+    const level = EditFlow.stepLevel(step);
+    if (field === 'punk') rec[level] = '';
+    else if (field === 'title') { rec.title = ''; }
+    else rec[field] = '';
+  }
+  save();
+  visual = null;
+  renderList();
+  renderAggregation();
+  flashStatus(`${cells.length}セルをクリアしました`);
+}
+
 // ---------- cell copy/paste ----------
 const cellValueFor = (rec, step) => EditFlow.stepValue(rec, step);
 
@@ -751,6 +1042,7 @@ async function pasteCellValue() {
     alert(`${level.toUpperCase()} は上位レベル（${missing}）が未入力のため編集できません`);
     return;
   }
+  pushUndo('paste');
   if (field === 'punk') rec[level] = result.normalized;
   else rec[field] = result.normalized;
   save();
@@ -848,6 +1140,69 @@ function isTypingTarget(e) {
   return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
 }
 
+function moveSelection(dRow) {
+  const sorted = sortedRecords();
+  if (!sorted.length) return;
+  let idx = sorted.findIndex(r => r.id === selectedId);
+  idx = dRow > 0 ? (idx < 0 ? 0 : Math.min(idx + dRow, sorted.length - 1))
+               : (idx < 0 ? 0 : Math.max(idx + dRow, 0));
+  selectedId = sorted[idx].id;
+  page = Math.floor(idx / PAGE_SIZE) + 1;
+  renderList();
+  scrollRowIntoView(selectedId);
+}
+
+function moveCellSelection(dStep) {
+  const sorted = sortedRecords();
+  if (!sorted.length) return;
+  if (!selectedId || !sorted.some(r => r.id === selectedId)) {
+    selectedId = sorted[0].id;
+    selectedStep = defaultStep();
+  }
+  const rec = records.find(r => r.id === selectedId);
+  const steps = rec ? EditFlow.navStepsFor(rec, { filterDate, searchQuery }) : navSteps();
+  const cur = currentStep(rec);
+  const idx = steps.indexOf(cur);
+  const next = idx + dStep;
+  if (next >= 0 && next < steps.length) selectedStep = steps[next];
+  renderList();
+}
+
+function visualFocusRow(dRow) {
+  if (!visual) return;
+  moveVisualFocus(dRow, 0);
+}
+
+function handleVisualKey(e) {
+  const key = e.key;
+  if (key === 'Escape' || key === 'v' || key === 'V') { e.preventDefault(); exitVisual(); return; }
+  if (key === 'j' || key === 'ArrowDown') { e.preventDefault(); moveVisualFocus(1, 0); return; }
+  if (key === 'k' || key === 'ArrowUp') { e.preventDefault(); moveVisualFocus(-1, 0); return; }
+  if (key === 'h' || key === 'ArrowLeft') { e.preventDefault(); if (visual.mode === 'cell') moveVisualFocus(0, -1); return; }
+  if (key === 'l' || key === 'ArrowRight') { e.preventDefault(); if (visual.mode === 'cell') moveVisualFocus(0, 1); return; }
+  if (seqKey === 'g' && Date.now() - seqTime < 600 && key !== 'g') {
+    e.preventDefault();
+    seqKey = null;
+    return;
+  }
+  if (key === 'g') {
+    e.preventDefault();
+    if (seqKey === 'g' && Date.now() - seqTime < 600) { seqKey = null; visualJump('top'); }
+    else { seqKey = 'g'; seqTime = Date.now(); }
+    return;
+  }
+  if (key === 'G') { e.preventDefault(); visualJump('bottom'); return; }
+  if (key === 'y') { e.preventDefault(); visualYank(); return; }
+  if (key === 'p') { e.preventDefault(); visualPaste(); return; }
+  if (key === 'd') { e.preventDefault(); visualDelete(); return; }
+  if (key === 'x') { e.preventDefault(); visualDelete(); return; }
+  if (key === 'Delete' || key === 'Backspace') { e.preventDefault(); visualDelete(); return; }
+  if (key === 'u') { e.preventDefault(); undo(); return; }
+  if (key === 'Ctrl' || key === 'Shift' || key === 'Alt' || key === 'Meta') return;
+  if (key === 'Enter') { e.preventDefault(); exitVisual(); return; }
+  // その他は無視（モーダル系は上で処理済み）
+}
+
 document.addEventListener('keydown', e => {
   if (!$('help-modal').hidden) {
     if (e.key === 'Escape' || e.key === '?') $('help-modal').hidden = true;
@@ -864,9 +1219,23 @@ document.addEventListener('keydown', e => {
   if (e.key === '1' && !isTypingTarget(e)) { setView('list'); return; }
   if (e.key === '2' && !isTypingTarget(e)) { setView('agg'); return; }
   if (e.key === '?' && !isTypingTarget(e)) { $('help-modal').hidden = false; return; }
+
+  // 視覚モード
+  if (visual) {
+    if (mod && e.key.toLowerCase() === 'c') { e.preventDefault(); visualYank(); return; }
+    if (mod && e.key.toLowerCase() === 'v') { e.preventDefault(); visualPaste(); return; }
+    handleVisualKey(e);
+    return;
+  }
+
   if (editing) return; // let cell editor handle keys
   if (isTypingTarget(e)) return;
-  if (mod && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'v') && view === 'list' && selectedId && !isTypingTarget(e)) {
+
+  // アンドゥ
+  if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+
+  // Ctrl+C / Ctrl+V は既存どおり（セル単位）
+  if (mod && (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'v') && view === 'list' && selectedId) {
     const rec = records.find(r => r.id === selectedId);
     if (rec) {
       e.preventDefault();
@@ -876,85 +1245,99 @@ document.addEventListener('keydown', e => {
     }
   }
 
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+  const key = e.key;
+
+  // 半ページ移動（dd/gg シーケンスより先に処理）
+  if (mod && (key === 'd' || key === 'D') && view === 'list') { e.preventDefault(); moveSelection(Math.floor(PAGE_SIZE / 2)); return; }
+  if (mod && (key === 'u' || key === 'U') && view === 'list') { e.preventDefault(); moveSelection(-Math.floor(PAGE_SIZE / 2)); return; }
+
+  // 2キーシーケンス
+  const now = Date.now();
+  const pending = seqKey && now - seqTime < 600 ? seqKey : null;
+  seqKey = null;
+
+  // gg / dd
+  if (pending) {
+    if (pending === 'g' && key === 'g') { e.preventDefault(); jumpToRow(0); return; }
+    if (pending === 'd' && key === 'd') { e.preventDefault(); if (selectedId) deleteRecord(selectedId); return; }
     e.preventDefault();
-    const sorted = sortedRecords();
-    if (!sorted.length) return;
-    let idx = sorted.findIndex(r => r.id === selectedId);
-    if (e.key === 'ArrowDown') idx = idx < 0 ? 0 : Math.min(idx + 1, sorted.length - 1);
-    else idx = idx < 0 ? 0 : Math.max(idx - 1, 0);
-    selectedId = sorted[idx].id;
-    page = Math.floor(idx / PAGE_SIZE) + 1;
-    renderList();
-    scrollRowIntoView(selectedId);
     return;
   }
-  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && view === 'list') {
-    e.preventDefault();
-    const sorted = sortedRecords();
-    if (!sorted.length) return;
-    if (!selectedId || !sorted.some(r => r.id === selectedId)) {
-      selectedId = sorted[0].id;
-      selectedStep = defaultStep();
-    }
-    const rec = records.find(r => r.id === selectedId);
-    const steps = rec ? EditFlow.navStepsFor(rec, { filterDate, searchQuery }) : navSteps();
-    const cur = currentStep(rec);
-    const idx = steps.indexOf(cur);
-    const next = e.key === 'ArrowLeft' ? idx - 1 : idx + 1;
-    if (next >= 0 && next < steps.length) selectedStep = steps[next];
-    renderList();
-    return;
-  }
-  if (e.key === 'Tab' && selectedId && view === 'list') {
-    e.preventDefault();
-    const rec = records.find(r => r.id === selectedId);
-    if (rec) {
-      const step = lastStep && lastStep.startsWith('punk:') ? lastStep : (lastStep || 'date');
-      const field = EditFlow.stepField(step);
-      const level = EditFlow.stepLevel(step);
-      moveToNextCell(rec, field, e.shiftKey, level);
-    }
-    return;
-  }
-  if (e.key === 'Enter') {
-    if (selectedId) {
-      const rec = records.find(r => r.id === selectedId);
-      const step = currentStep(rec);
-      const field = EditFlow.stepField(step);
-      const level = EditFlow.stepLevel(step);
-      editing = { id: selectedId, field, level };
-      lastStep = step;
-      renderList();
-      focusCell(selectedId, field);
-    } else {
-      newRecord();
-    }
-    return;
-  }
-  if ((e.key === 'n' || e.key === 'N') && !mod) { e.preventDefault(); newRecord(); return; }
-  if ((e.key === 'd' || e.key === 'D') && !mod) { if (selectedId) { e.preventDefault(); duplicateRecord(selectedId); } return; }
-  if (e.key === '/') { e.preventDefault(); $('search-input').focus(); $('search-input').select?.(); return; }
-  if (e.key === 'f' || e.key === 'F') { $('filter-date').focus(); $('filter-date').select?.(); return; }
-  if (e.key === 't' || e.key === 'T') { filterDate = todayStr(); selectedId = null; page = 1; render(); return; }
-  if (e.key === 'c' || e.key === 'C') { filterDate = ''; selectedId = null; page = 1; render(); return; }
-  if (e.key === '[' || e.key === ']') {
+
+  if (key === 'g') { e.preventDefault(); seqKey = 'g'; seqTime = now; return; }
+  if (key === 'G') { e.preventDefault(); jumpToRow(sortedRecords().length - 1); return; }
+  if (key === 'd') { e.preventDefault(); seqKey = 'd'; seqTime = now; return; }
+
+  if (key === 'j' || key === 'ArrowDown') { e.preventDefault(); moveSelection(1); return; }
+  if (key === 'k' || key === 'ArrowUp') { e.preventDefault(); moveSelection(-1); return; }
+  if (key === 'h' || key === 'ArrowLeft') { e.preventDefault(); if (view === 'list') moveCellSelection(-1); return; }
+  if (key === 'l' || key === 'ArrowRight') { e.preventDefault(); if (view === 'list') moveCellSelection(1); return; }
+
+  if (key === 'i') { e.preventDefault(); startEdit(); return; }
+  if (key === 'Enter') { e.preventDefault(); startEdit(); return; }
+  if (key === 'o' || key === 'O') { e.preventDefault(); newRecord(); return; }
+  if (key === 'D') { if (selectedId) { e.preventDefault(); duplicateRecord(selectedId); } return; }
+  if (key === 'y') { e.preventDefault(); copyCellValue(); return; }
+  if (key === 'p') { e.preventDefault(); pasteCellValue(); return; }
+  if (key === 'u' || key === 'U') { e.preventDefault(); undo(); return; }
+  if (key === 'x') { e.preventDefault(); if (selectedId) deleteRecord(selectedId); return; }
+
+  if (key === '/') { e.preventDefault(); $('search-input').focus(); $('search-input').select?.(); return; }
+  if (key === 'n') { e.preventDefault(); moveSelection(1); return; }
+  if (key === 'N') { e.preventDefault(); moveSelection(-1); return; }
+
+  if (key === 'f' || key === 'F') { $('filter-date').focus(); $('filter-date').select?.(); return; }
+  if (key === 't' || key === 'T') { filterDate = todayStr(); selectedId = null; page = 1; render(); return; }
+  if (key === 'c' || key === 'C') { filterDate = ''; selectedId = null; page = 1; render(); return; }
+  if (key === '[' || key === ']') {
     e.preventDefault();
     const base = filterDate || todayStr();
-    filterDate = shiftDate(base, e.key === '[' ? -1 : 1);
+    filterDate = shiftDate(base, key === '[' ? -1 : 1);
     selectedId = null;
     page = 1;
     render();
     return;
   }
-  if (e.key === '<' || e.key === ',' || e.key === 'PageUp') { e.preventDefault(); if (page > 1) { page--; renderList(); } return; }
-  if (e.key === '>' || e.key === '.' || e.key === 'PageDown') { e.preventDefault(); page++; renderList(); return; }
-  if (e.key === 'w' || e.key === 'W') { setTableWide(!tableWide); return; }
-  if (e.key === 'Delete' || e.key === 'Backspace') {
+  if (key === '<' || key === 'PageUp') { e.preventDefault(); if (page > 1) { page--; renderList(); } return; }
+  if (key === '>' || key === 'PageDown') { e.preventDefault(); page++; renderList(); return; }
+  if (key === 'w' || key === 'W') { setTableWide(!tableWide); return; }
+  if (key === 'Delete' || key === 'Backspace') {
     if (selectedId) { e.preventDefault(); deleteRecord(selectedId); }
     return;
   }
+  if (key === 's' || key === 'S') { e.preventDefault(); cycleSort(); return; }
+  if (key === 'm' || key === 'M') { e.preventDefault(); toggleTheme(); return; }
+  if (key === ',') { e.preventDefault(); openSettings(); return; }
+  if (key === 'e' && !mod) { e.preventDefault(); exportJson(); return; }
+  if (key === 'v') { e.preventDefault(); enterVisual('cell'); return; }
+  if (key === 'V') { e.preventDefault(); enterVisual('row'); return; }
 });
+
+function jumpToRow(idx) {
+  const sorted = sortedRecords();
+  if (!sorted.length) return;
+  idx = Math.max(0, Math.min(sorted.length - 1, idx));
+  selectedId = sorted[idx].id;
+  page = Math.floor(idx / PAGE_SIZE) + 1;
+  renderList();
+  scrollRowIntoView(selectedId);
+}
+
+function startEdit() {
+  if (selectedId) {
+    const rec = records.find(r => r.id === selectedId);
+    if (!rec) return;
+    const step = currentStep(rec);
+    const field = EditFlow.stepField(step);
+    const level = EditFlow.stepLevel(step);
+    editing = { id: selectedId, field, level };
+    lastStep = step;
+    renderList();
+    focusCell(selectedId, field);
+  } else {
+    newRecord();
+  }
+}
 
 // ---------- init ----------
 applyTheme();

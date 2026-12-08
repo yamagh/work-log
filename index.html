@@ -103,28 +103,37 @@
   <div class="help-box">
     <h2>キーボードショートカット</h2>
     <ul>
-      <li><span class="keys"><kbd>↑</kbd><kbd>↓</kbd></span><span class="desc">行移動</span></li>
-      <li><span class="keys"><kbd>←</kbd><kbd>→</kbd></span><span class="desc">セル移動（Date→Start→End→L1→…→L5→Title/Note）</span></li>
-      <li><span class="keys"><kbd>Enter</kbd></span><span class="desc">選択中のセルを編集開始</span></li>
-      <li><span class="keys"><kbd>Ctrl/Cmd+C</kbd></span><span class="desc">選択中のセルの値をコピー</span></li>
-      <li><span class="keys"><kbd>Ctrl/Cmd+V</kbd></span><span class="desc">選択中のセルに貼り付け</span></li>
-      <li><span class="keys"><kbd>N</kbd></span><span class="desc">新規記録</span></li>
+      <li><span class="keys"><kbd>j</kbd><kbd>k</kbd></span><span class="desc">行移動（↑↓ も可）</span></li>
+      <li><span class="keys"><kbd>h</kbd><kbd>l</kbd></span><span class="desc">セル移動（←→ も可）</span></li>
+      <li><span class="keys"><kbd>gg</kbd><kbd>G</kbd></span><span class="desc">先頭行 / 末尾行へ</span></li>
+      <li><span class="keys"><kbd>Ctrl</kbd><kbd>d</kbd><kbd>u</kbd></span><span class="desc">半ページ下 / 上</span></li>
+      <li><span class="keys"><kbd>v</kbd></span><span class="desc">セル範囲選択モード</span></li>
+      <li><span class="keys"><kbd>V</kbd></span><span class="desc">行選択モード</span></li>
+      <li><span class="keys"><kbd>i</kbd></span><span class="desc">編集開始（Enter も可）</span></li>
+      <li><span class="keys"><kbd>o</kbd></span><span class="desc">新規記録</span></li>
+      <li><span class="keys"><kbd>dd</kbd><kbd>x</kbd></span><span class="desc">選択中の記録を削除（Delete も可）</span></li>
+      <li><span class="keys"><kbd>y</kbd></span><span class="desc">セル値を yank（Ctrl+C も可）</span></li>
+      <li><span class="keys"><kbd>p</kbd></span><span class="desc">セルへ paste（Ctrl+V も可）</span></li>
       <li><span class="keys"><kbd>D</kbd></span><span class="desc">選択中の記録を複製</span></li>
-      <li><span class="keys"><kbd>Delete</kbd></span><span class="desc">選択中の記録を削除</span></li>
-      <li><span class="keys"><kbd>Esc</kbd></span><span class="desc">編集キャンセル</span></li>
-      <li><span class="keys"><kbd>Ctrl/Cmd+E</kbd></span><span class="desc">JSON エクスポート</span></li>
-      <li><span class="keys"><kbd>Ctrl/Cmd+I</kbd></span><span class="desc">JSON インポート</span></li>
+      <li><span class="keys"><kbd>u</kbd></span><span class="desc">アンドゥ（Ctrl+Z も可）</span></li>
       <li><span class="keys"><kbd>/</kbd></span><span class="desc">検索へフォーカス</span></li>
-      <li><span class="keys"><kbd>F</kbd></span><span class="desc">基準日へフォーカス</span></li>
+      <li><span class="keys"><kbd>n</kbd><kbd>N</kbd></span><span class="desc">検索一致の次 / 前へ</span></li>
+      <li><span class="keys"><kbd>f</kbd></span><span class="desc">基準日へフォーカス</span></li>
       <li><span class="keys"><kbd>[</kbd><kbd>]</kbd></span><span class="desc">基準日を前日・翌日に</span></li>
-      <li><span class="keys"><kbd>T</kbd></span><span class="desc">基準日を今日に設定</span></li>
-      <li><span class="keys"><kbd>C</kbd></span><span class="desc">基準日解除</span></li>
+      <li><span class="keys"><kbd>t</kbd></span><span class="desc">基準日を今日に設定</span></li>
+      <li><span class="keys"><kbd>c</kbd></span><span class="desc">基準日解除</span></li>
       <li><span class="keys"><kbd>&lt;</kbd><kbd>&gt;</kbd></span><span class="desc">前後のページへ</span></li>
-      <li><span class="keys"><kbd>W</kbd></span><span class="desc">テーブル幅を拡大・縮小（トグル）</span></li>
-      <li><span class="keys"><kbd>1</kbd></span><span class="desc">記録ビュー</span></li>
-      <li><span class="keys"><kbd>2</kbd></span><span class="desc">集計ビュー</span></li>
+      <li><span class="keys"><kbd>w</kbd></span><span class="desc">テーブル幅トグル</span></li>
+      <li><span class="keys"><kbd>s</kbd></span><span class="desc">ソート切替（日付降順→昇順→開始時刻→時間）</span></li>
+      <li><span class="keys"><kbd>m</kbd></span><span class="desc">テーマ切替（ダーク/ライト）</span></li>
+      <li><span class="keys"><kbd>,</kbd></span><span class="desc">設定モーダルを開く</span></li>
+      <li><span class="keys"><kbd>e</kbd></span><span class="desc">JSON エクスポート（Ctrl+E も可）</span></li>
+      <li><span class="keys"><kbd>Ctrl</kbd><kbd>I</kbd></span><span class="desc">JSON インポート</span></li>
+      <li><span class="keys"><kbd>1</kbd><kbd>2</kbd></span><span class="desc">記録ビュー / 集計ビュー</span></li>
       <li><span class="keys"><kbd>?</kbd></span><span class="desc">ヘルプ表示</span></li>
+      <li><span class="keys"><kbd>Esc</kbd></span><span class="desc">視覚選択解除 / 編集キャンセル / 検索解除</span></li>
     </ul>
+    <p class="help-hint"><span class="hint-label">視覚モード中</span><kbd>j</kbd><kbd>k</kbd><kbd>h</kbd><kbd>l</kbd> で範囲を拡張 <span>·</span> <kbd>y</kbd> yank <span>·</span> <kbd>d</kbd> 削除/クリア <span>·</span> <kbd>p</kbd> paste <span>·</span> <kbd>Esc</kbd> で解除</p>
     <button id="btn-help-close">閉じる</button>
   </div>
 </div>
