@@ -45,7 +45,7 @@ let visual = null;
 let undoStack = [];
 // ソートモード: 'date-desc' | 'date-asc' | 'start-asc' | 'duration-desc'
 let sortMode = 'date-desc';
-const SORT_MODES = ['date-desc', 'date-asc', 'start-asc', 'duration-desc'];
+const SORT_MODES = Records.SORT_MODES;
 const SORT_LABELS = { 'date-desc': '日付降順', 'date-asc': '日付昇順', 'start-asc': '開始時刻昇順', 'duration-desc': '時間降順' };
 // 2キーシーケンス用（gg/dd）
 let seqKey = null, seqTime = 0;
@@ -83,10 +83,6 @@ function setCellSelection(step, rec) {
   const steps = rec ? EditFlow.navStepsFor(rec, { filterDate, searchQuery }) : navSteps();
   selectedStep = steps.includes(step) ? step : defaultStep();
 }
-function lockedLevelsFor(rec, lv) {
-  const idx = LEVELS.indexOf(lv);
-  return idx < 0 ? [] : LEVELS.slice(0, idx).filter(u => !(rec[u] || '').trim());
-}
 
 function scrollRowIntoView(id) {
   const row = document.querySelector(`#record-tbody tr[data-id="${id}"]`);
@@ -94,42 +90,13 @@ function scrollRowIntoView(id) {
 }
 
 // ---------- visual selection helpers ----------
-function sortedRecordsRaw() {
-  return Records.filterAndSort(records, { filterDate, searchQuery });
-}
-
 function sortedRecords() {
-  const filtered = sortedRecordsRaw();
-  if (sortMode === 'date-desc') return filtered;
-  const dur = r => Aggregate.durationOf(r) ?? -1;
-  const cmp = {
-    'date-asc': (a, b) => a.date.localeCompare(b.date) || (parseTime(a.start) ?? Infinity) - (parseTime(b.start) ?? Infinity),
-    'start-asc': (a, b) => (parseTime(a.start) ?? Infinity) - (parseTime(b.start) ?? Infinity) || a.date.localeCompare(b.date),
-    'duration-desc': (a, b) => dur(b) - dur(a),
-  }[sortMode];
-  return cmp ? [...filtered].sort(cmp) : filtered;
+  return Records.filterAndSort(records, { filterDate, searchQuery, sortMode });
 }
 
 function visualInfo() {
   if (!visual) return null;
-  const sorted = sortedRecords();
-  const steps = navSteps();
-  const aIdx = sorted.findIndex(r => r.id === visual.anchorId);
-  const fIdx = sorted.findIndex(r => r.id === visual.focusId);
-  if (aIdx < 0 || fIdx < 0) return null;
-  const aStep = steps.includes(visual.anchorStep) ? visual.anchorStep : steps[0];
-  const fStep = steps.includes(visual.focusStep) ? visual.focusStep : steps[0];
-  const aI = steps.indexOf(aStep), fI = steps.indexOf(fStep);
-  const rowSet = new Set(), cellSet = new Set();
-  for (let i = Math.min(aIdx, fIdx); i <= Math.max(aIdx, fIdx); i++) {
-    const r = sorted[i];
-    if (!r) continue;
-    if (visual.mode === 'row') { rowSet.add(r.id); }
-    else {
-      for (let j = Math.min(aI, fI); j <= Math.max(aI, fI); j++) cellSet.add(r.id + '|' + steps[j]);
-    }
-  }
-  return { rowSet, cellSet, steps, sorted, aIdx, fIdx };
+  return Visual.visualInfo({ sorted: sortedRecords(), steps: navSteps(), visual });
 }
 
 let currentVisual = null; // レンダリング中の視覚選択情報（renderList で設定）
@@ -159,17 +126,12 @@ function exitVisual() {
 function moveVisualFocus(dRow, dStep) {
   if (!visual) return;
   const sorted = sortedRecords();
-  const steps = navSteps();
-  let idx = sorted.findIndex(r => r.id === visual.focusId);
-  if (idx < 0) idx = 0;
-  idx = Math.max(0, Math.min(sorted.length - 1, idx + dRow));
-  let sIdx = steps.indexOf(visual.focusStep);
-  if (sIdx < 0) sIdx = 0;
-  sIdx = Math.max(0, Math.min(steps.length - 1, sIdx + dStep));
-  visual.focusId = sorted[idx].id;
-  visual.focusStep = steps[sIdx];
-  selectedId = sorted[idx].id;
-  page = Math.floor(idx / PAGE_SIZE) + 1;
+  const r = Visual.moveFocus({ sorted, steps: navSteps(), visual, dRow, dStep });
+  if (!r) return;
+  visual.focusId = r.focusId;
+  visual.focusStep = r.focusStep;
+  selectedId = r.focusId;
+  page = Pagination.pageForIndex(r.idx, PAGE_SIZE);
   renderList();
   scrollRowIntoView(visual.focusId);
 }
@@ -177,31 +139,17 @@ function moveVisualFocus(dRow, dStep) {
 function visualJump(target) {
   if (!visual) return;
   const sorted = sortedRecords();
-  if (!sorted.length) return;
-  const idx = target === 'top' ? 0 : sorted.length - 1;
-  visual.focusId = sorted[idx].id;
-  selectedId = sorted[idx].id;
-  page = Math.floor(idx / PAGE_SIZE) + 1;
+  const r = Visual.jumpTo({ sorted, target });
+  if (!r) return;
+  visual.focusId = r.focusId;
+  selectedId = r.focusId;
+  page = Pagination.pageForIndex(r.idx, PAGE_SIZE);
   renderList();
   scrollRowIntoView(visual.focusId);
 }
 
-function visualRows() {
-  const info = visualInfo();
-  if (!info) return [];
-  return info.sorted.filter(r => info.rowSet.has(r.id));
-}
-
 function visualCells() {
-  const info = visualInfo();
-  if (!info) return [];
-  const out = [];
-  for (const r of info.sorted) {
-    for (const step of info.steps) {
-      if (info.cellSet.has(r.id + '|' + step)) out.push({ rec: r, step });
-    }
-  }
-  return out;
+  return Visual.visualCells(visualInfo());
 }
 
 // ---------- undo ----------
@@ -291,10 +239,9 @@ function renderList() {
     banner.hidden = true;
   }
 
-  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
-  if (page > totalPages) page = totalPages;
-  if (page < 1) page = 1;
-  const paged = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const totalPages = Pagination.totalPages(sorted.length, PAGE_SIZE);
+  page = Pagination.clampPage(page, totalPages);
+  const paged = Pagination.slicePage(sorted, page, PAGE_SIZE);
 
   $('list-empty').hidden = sorted.length > 0;
   $('page-info').textContent = sorted.length ? `ページ ${page} / ${totalPages}（全${sorted.length}件）` : '';
@@ -429,8 +376,7 @@ function tdPunk(rec) {
       seg.addEventListener('click', e => {
         e.stopPropagation();
         if (EditFlow.levelLocked(rec, lv)) {
-          const missing = lockedLevelsFor(rec, lv).map(u => u.toUpperCase()).join(', ');
-          alert(`${lv.toUpperCase()} は上位レベル（${missing}）が未入力のため編集できません`);
+          alert(EditFlow.lockedAlertMessage(rec, lv));
           return;
         }
         selectedId = rec.id;
@@ -527,8 +473,7 @@ function commitEdit(rec, field, raw) {
   }
   const level0 = (editing && editing.id === rec.id && editing.level) || 'l1';
   if (field === 'punk' && EditFlow.levelLocked(rec, level0)) {
-    const missing = lockedLevelsFor(rec, level0).map(u => u.toUpperCase()).join(', ');
-    alert(`${level0.toUpperCase()} は上位レベル（${missing}）が未入力のため編集できません`);
+    alert(EditFlow.lockedAlertMessage(rec, level0));
     refocusEditor(rec.id, field, level0);
     return;
   }
@@ -959,16 +904,7 @@ async function visualPaste() {
 }
 
 function applyCellValue(rec, step, raw) {
-  const field = EditFlow.stepField(step);
-  const level = EditFlow.stepLevel(step);
-  const result = EditFlow.validateEdit(field, raw, { parseTime, fmtTime });
-  if (!result.ok) return;
-  if (field === 'punk') {
-    if (EditFlow.levelLocked(rec, level)) return;
-    rec[level] = result.normalized;
-  } else {
-    rec[field] = result.normalized;
-  }
+  EditFlow.applyValue(rec, step, raw, { parseTime, fmtTime });
 }
 
 function visualDelete() {
@@ -1038,8 +974,7 @@ async function pasteCellValue() {
   const result = EditFlow.validateEdit(field, text, { parseTime, fmtTime });
   if (!result.ok) { alert(result.error); return; }
   if (field === 'punk' && EditFlow.levelLocked(rec, level)) {
-    const missing = lockedLevelsFor(rec, level).map(u => u.toUpperCase()).join(', ');
-    alert(`${level.toUpperCase()} は上位レベル（${missing}）が未入力のため編集できません`);
+    alert(EditFlow.lockedAlertMessage(rec, level));
     return;
   }
   pushUndo('paste');
@@ -1147,7 +1082,7 @@ function moveSelection(dRow) {
   idx = dRow > 0 ? (idx < 0 ? 0 : Math.min(idx + dRow, sorted.length - 1))
                : (idx < 0 ? 0 : Math.max(idx + dRow, 0));
   selectedId = sorted[idx].id;
-  page = Math.floor(idx / PAGE_SIZE) + 1;
+  page = Pagination.pageForIndex(idx, PAGE_SIZE);
   renderList();
   scrollRowIntoView(selectedId);
 }
@@ -1318,7 +1253,7 @@ function jumpToRow(idx) {
   if (!sorted.length) return;
   idx = Math.max(0, Math.min(sorted.length - 1, idx));
   selectedId = sorted[idx].id;
-  page = Math.floor(idx / PAGE_SIZE) + 1;
+  page = Pagination.pageForIndex(idx, PAGE_SIZE);
   renderList();
   scrollRowIntoView(selectedId);
 }

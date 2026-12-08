@@ -93,3 +93,45 @@ test('nextUnlockedStep skips locked levels forward and backward', () => {
   assert.strictEqual(EditFlow.nextUnlockedStep('punk:l1', true, rec), 'end');
   assert.strictEqual(EditFlow.nextUnlockedStep('punk:l5', false, rec), 'title');
 });
+
+test('lockedLevelsFor: upper empty levels only', () => {
+  const rec = { l1: 'A', l2: '', l3: '', l4: 'x', l5: '' };
+  assert.deepStrictEqual(EditFlow.lockedLevelsFor(rec, 'l3'), ['l2']);
+  assert.deepStrictEqual(EditFlow.lockedLevelsFor(rec, 'l1'), []);
+  assert.deepStrictEqual(EditFlow.lockedLevelsFor(rec, 'bogus'), []);
+});
+
+test('lockedAlertMessage: standard wording', () => {
+  const rec = { l1: '', l2: 'B' };
+  assert.strictEqual(EditFlow.lockedAlertMessage(rec, 'l2'), 'L2 は上位レベル（L1）が未入力のため編集できません');
+});
+
+test('applyValue: invalid → invalid reason, rec unchanged', () => {
+  const rec = { start: '' };
+  const r = EditFlow.applyValue(rec, 'start', 'bogus!!', { parseTime: s => null, fmtTime: v => String(v) });
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.reason, 'invalid');
+  assert.strictEqual(rec.start, '');
+});
+
+test('applyValue: locked punk → locked reason, rec unchanged', () => {
+  const rec = { l1: '', l2: '' };
+  const r = EditFlow.applyValue(rec, 'punk:l2', 'X', { parseTime: s => null, fmtTime: v => String(v) });
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.reason, 'locked');
+  assert.strictEqual(rec.l2, '');
+});
+
+test('applyValue: punk unlocked → applied', () => {
+  const rec = { l1: 'A', l2: '' };
+  const r = EditFlow.applyValue(rec, 'punk:l2', 'X', { parseTime: s => null, fmtTime: v => String(v) });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(rec.l2, 'X');
+});
+
+test('applyValue: generic field applied', () => {
+  const rec = { title: '' };
+  const r = EditFlow.applyValue(rec, 'title', 'hello', { parseTime: s => null, fmtTime: v => String(v) });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(rec.title, 'hello');
+});
