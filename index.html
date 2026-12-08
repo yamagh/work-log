@@ -64,13 +64,13 @@
   <section id="agg-section">
     <div class="section-head"><h2>集計</h2></div>
     <div class="agg-controls">
-      <label>期間
-        <select id="agg-period">
-          <option value="day">日</option>
-          <option value="week">週</option>
-          <option value="month">月</option>
-        </select>
-      </label>
+      <span class="agg-period-label">期間
+        <span class="agg-period-toggle" role="group" aria-label="期間">
+          <button type="button" data-period="day" title="日別 (2)">日</button>
+          <button type="button" data-period="week" title="週別 (3)">週</button>
+          <button type="button" data-period="month" title="月別 (4)">月</button>
+        </span>
+      </span>
       <label>色分け基準
         <select id="agg-color-level">
           <option value="l1">L1</option>
@@ -129,7 +129,7 @@
       <li><span class="keys"><kbd>,</kbd></span><span class="desc">設定モーダルを開く</span></li>
       <li><span class="keys"><kbd>e</kbd></span><span class="desc">JSON エクスポート（Ctrl+E も可）</span></li>
       <li><span class="keys"><kbd>Ctrl</kbd><kbd>I</kbd></span><span class="desc">JSON インポート</span></li>
-      <li><span class="keys"><kbd>1</kbd><kbd>2</kbd></span><span class="desc">記録ビュー / 集計ビュー</span></li>
+      <li><span class="keys"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></span><span class="desc">記録ビュー / 集計ビュー（日 / 週 / 月）</span></li>
       <li><span class="keys"><kbd>?</kbd></span><span class="desc">ヘルプ表示</span></li>
       <li><span class="keys"><kbd>Esc</kbd></span><span class="desc">視覚選択解除 / 編集キャンセル / 検索解除</span></li>
     </ul>

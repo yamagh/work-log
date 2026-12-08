@@ -533,7 +533,7 @@ function renderAggregation() {
   savePrefs();
   const anchor = filterDate || todayStr();
   const { start, end } = periodRange(aggPeriod, anchor);
-  $('agg-period').value = aggPeriod;
+  for (const btn of document.querySelectorAll('.agg-period-toggle button')) { btn.classList.toggle('active', btn.dataset.period === aggPeriod); btn.setAttribute('aria-pressed', String(btn.dataset.period === aggPeriod)); }
   $('agg-color-level').value = colorLevel;
   $('agg-range').textContent = `${fmtDateLabel(start)} 〜 ${fmtDateLabel(end)}`;
 
@@ -1058,7 +1058,16 @@ $('btn-help-close').addEventListener('click', () => $('help-modal').hidden = tru
 $('help-modal').addEventListener('click', e => { if (e.target === $('help-modal')) $('help-modal').hidden = true; });
 $('btn-view-list').addEventListener('click', () => setView('list'));
 $('btn-view-agg').addEventListener('click', () => setView('agg'));
-$('agg-period').addEventListener('change' , e => { aggPeriod = e.target.value; expanded = new Set(); renderAggregation(); });
+function setAggPeriod(p) {
+  if (p !== 'day' && p !== 'week' && p !== 'month') return;
+  if (aggPeriod === p) return;
+  aggPeriod = p;
+  expanded = new Set();
+  renderAggregation();
+}
+document.querySelectorAll('.agg-period-toggle button').forEach(btn => {
+  btn.addEventListener('click', () => setAggPeriod(btn.dataset.period));
+});
 $('agg-color-level').addEventListener('change', e => { colorLevel = e.target.value; expanded = new Set(); renderAggregation(); });
 $('filter-date').addEventListener('change', e => { filterDate = e.target.value || ''; selectedId = null; page = 1; render(); });
 $('btn-filter-clear').addEventListener('click', () => { filterDate = ''; selectedId = null; page = 1; render(); });
@@ -1152,7 +1161,9 @@ document.addEventListener('keydown', e => {
   if (mod && e.key.toLowerCase() === 'e') { e.preventDefault(); exportJson(); return; }
   if (mod && e.key.toLowerCase() === 'i') { e.preventDefault(); $('file-import').click(); return; }
   if (e.key === '1' && !isTypingTarget(e)) { setView('list'); return; }
-  if (e.key === '2' && !isTypingTarget(e)) { setView('agg'); return; }
+  if (e.key === '2' && !isTypingTarget(e)) { setView('agg'); setAggPeriod('day'); return; }
+  if (e.key === '3' && !isTypingTarget(e)) { setView('agg'); setAggPeriod('week'); return; }
+  if (e.key === '4' && !isTypingTarget(e)) { setView('agg'); setAggPeriod('month'); return; }
   if (e.key === '?' && !isTypingTarget(e)) { $('help-modal').hidden = false; return; }
 
   // 視覚モード
