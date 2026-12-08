@@ -42,11 +42,11 @@ test('validateEdit: title/note trims', () => {
   assert.deepStrictEqual(EditFlow.validateEdit('title', '  hello  ', deps), { ok: true, normalized: 'hello' });
 });
 
-test('navSteps excludes date when filterDate active and no search', () => {
+test('navSteps always includes date, even when filterDate active', () => {
   const all = EditFlow.navSteps({});
   assert.ok(all.includes('date'));
   const filtered = EditFlow.navSteps({ filterDate: '2026-11-09', searchQuery: '' });
-  assert.ok(!filtered.includes('date'));
+  assert.ok(filtered.includes('date'));
   assert.ok(filtered.includes('start'));
   const withSearch = EditFlow.navSteps({ filterDate: '2026-11-09', searchQuery: 'x' });
   assert.ok(withSearch.includes('date'));
@@ -54,9 +54,9 @@ test('navSteps excludes date when filterDate active and no search', () => {
 
 test('defaultStep and hidesDateColumn', () => {
   assert.strictEqual(EditFlow.defaultStep({}), 'date');
-  assert.strictEqual(EditFlow.defaultStep({ filterDate: '2026-11-09', searchQuery: '' }), 'start');
+  assert.strictEqual(EditFlow.defaultStep({ filterDate: '2026-11-09', searchQuery: '' }), 'date');
   assert.strictEqual(EditFlow.hidesDateColumn({ filterDate: '2026-11-09', searchQuery: 'x' }), false);
-  assert.strictEqual(EditFlow.hidesDateColumn({ filterDate: '2026-11-09', searchQuery: '' }), true);
+  assert.strictEqual(EditFlow.hidesDateColumn({ filterDate: '2026-11-09', searchQuery: '' }), false);
 });
 
 test('stepValue reads punk level and plain fields', () => {

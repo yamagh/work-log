@@ -228,7 +228,6 @@ function renderList() {
   $('filter-date').value = filterDate;
   const si = $('search-input'); if (si.value !== searchQuery) si.value = searchQuery;
   $('btn-filter-clear').hidden = !filterDate;
-  $('record-table').classList.toggle('filtering', EditFlow.hidesDateColumn({ filterDate, searchQuery }));
 
   const overlapIds = Aggregate.overlappingIds(sorted);
   const banner = $('overlap-banner');
