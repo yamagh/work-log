@@ -358,7 +358,7 @@ td[data-field="date"] input.cell-editor { width: 132px; }
 #agg-day-summary:empty { display: none; }
 .day-summary-table { width: 100%; border-collapse: collapse; border: 1px solid var(--line-soft); border-radius: 10px; overflow: hidden; background: var(--bg-deep); font-size: 12px; table-layout: fixed; }
 .day-summary-table th { background: var(--surface-2); color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; }
-.day-summary-table td { padding: 6px 10px; border-bottom: 1px solid var(--line-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-summary-table td { padding: 6px 10px; border-bottom: 1px solid var(--line-soft); white-space: normal; overflow-wrap: break-word; }
 .day-summary-table tr:last-child td { border-bottom: none; }
 .day-summary-table th:nth-child(1), .day-summary-table td.ds-date { width: 160px; }
 .day-summary-table th:nth-child(2), .day-summary-table th:nth-child(3), .day-summary-table td.ds-time { width: 84px; }
