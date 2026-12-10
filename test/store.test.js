@@ -105,3 +105,19 @@ test('clearAll removes only work-log-* keys', () => {
   assert.strictEqual(s.getItem('work-log-view'), null);
   assert.strictEqual(s.getItem('other-app-key'), 'keep');
 });
+
+test('loadHolidays/saveHolidays round-trip and filter invalid kinds', () => {
+  const s = fakeStorage();
+  assert.deepStrictEqual(Store.loadHolidays(s), []);
+  const rules = [{ id: 'a', kind: 'once', date: '2026-12-31' }, { id: 'b', kind: 'bogus' }, 'junk'];
+  Store.saveHolidays(s, rules);
+  assert.deepStrictEqual(Store.loadHolidays(s), [{ id: 'a', kind: 'once', date: '2026-12-31' }]);
+});
+
+test('loadHolidays tolerates wrapped shape and invalid JSON', () => {
+  assert.deepStrictEqual(Store.loadHolidays(fakeStorage({ 'work-log-holidays-v1': 'not json' })), []);
+  assert.deepStrictEqual(
+    Store.loadHolidays(fakeStorage({ 'work-log-holidays-v1': JSON.stringify({ holidays: [{ id: 'a', kind: 'weekday', weekdays: [0, 6], freq: 'weekly' }] }) })),
+    [{ id: 'a', kind: 'weekday', weekdays: [0, 6], freq: 'weekly' }],
+  );
+});

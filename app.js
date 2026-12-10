@@ -21,10 +21,12 @@ const parseTimeFull = s => Time.parseTime(s, { allowEndOfDay: true });
 
 function load() { return Store.loadRecords(localStorage); }
 function save() { Store.saveRecords(localStorage, records); }
+function saveHolidaysStore() { Store.saveHolidays(localStorage, holidays); }
 function savePrefs() { Store.savePrefs(localStorage, { aggPeriod, filterDate, colorLevel }); }
 function saveTimelineRange() { Store.saveTimelineRange(localStorage, timelineRange, Time.fmtTime); }
 
 let records = load();
+let holidays = Store.loadHolidays(localStorage); // 休みのルール（予測除外・タイムライン表示）
 let selectedId = null;
 let selectedStep = null; // セル選択（スプレッドシート風）: 'date'|'start'|'end'|'punk:l1'..'punk:l5'|'title'
 let editing = null; // { id, field, level }
@@ -570,9 +572,10 @@ function renderAggregation() {
       .filter(r => r.date >= monthStart && r.date < start)
       .reduce((a, r) => a + (Aggregate.durationOf(r) ?? 0), 0);
   }
-  if (!trendSectionHidden) renderTrend(start, end, inRange, avgPerDay, weekBaseline);
+  const holidaysByDay = Holidays.mapByDay(Time.daysInRange(start, end), holidays);
+  if (!trendSectionHidden) renderTrend(start, end, inRange, avgPerDay, weekBaseline, holidaysByDay);
   renderDaySummary(inRange);
-  renderGantt(start, end, inRange);
+  renderGantt(start, end, inRange, holidaysByDay);
   renderLegend(inRange);
 
   const resetBtn = expanded.size ? '<button id="btn-tree-collapse" type="button">展開をすべて閉じる</button>' : '';
@@ -606,11 +609,11 @@ function render() {
 
 // ---------- trend chart ----------
 
-function renderTrend(start, end, inRange, avgPerDay = 0, baseline = 0) {
+function renderTrend(start, end, inRange, avgPerDay = 0, baseline = 0, holidaysByDay = new Map()) {
   const el = $('agg-trend');
   el.innerHTML = '';
   const raw = Trend.trendBuckets(inRange, start, end, aggPeriod);
-  const { empty, svg, notes } = Trend.buildTrend({ raw, period: aggPeriod, today: todayStr(), avgPerDay, baseline });
+  const { empty, svg, notes } = Trend.buildTrend({ raw, period: aggPeriod, today: todayStr(), avgPerDay, baseline, holidaysByDay });
   if (empty) {
     el.innerHTML = '<p class="footer-note">該当する記録がありません</p>';
     return;
@@ -650,10 +653,10 @@ function renderDaySummary(inRange) {
   el.appendChild(table);
 }
 
-function renderGantt(start, end, inRange) {
+function renderGantt(start, end, inRange, holidaysByDay = new Map()) {
   const el = $('agg-gantt');
   el.innerHTML = '';
-  const model = Gantt.buildGanttModel({ start, end, inRange, range: timelineRange, colorLevel });
+  const model = Gantt.buildGanttModel({ start, end, inRange, range: timelineRange, colorLevel, holidaysByDay });
 
   // axis header
   const axis = document.createElement('div');
@@ -671,12 +674,13 @@ function renderGantt(start, end, inRange) {
 
   for (const row of model.rows) {
     const div = document.createElement('div');
-    div.className = 'gantt-row';
+    div.className = 'gantt-row' + (row.off ? ' gantt-row-off' : '');
     div.style.height = row.heightPx + 'px';
 
     const label = document.createElement('div');
     label.className = 'gantt-label';
-    label.textContent = row.label;
+    if (row.off) label.innerHTML = escapeHtml(row.label) + '<span class="gantt-off-badge">休</span>';
+    else label.textContent = row.label;
 
     const track = document.createElement('div');
     track.className = 'gantt-track';
@@ -784,16 +788,18 @@ function exportJson() {
 }
 
 function exportJsonText() {
-  return Transfer.serializeRecords(records);
+  return Transfer.serialize(records, holidays);
 }
 
 function importFromText(text) {
   try {
-    const { records: merged, count } = Transfer.mergeImported(records, text);
+    const { records: merged, count, holidays: mergedHolidays, holidayCount } = Transfer.mergeImported(records, holidays, text);
     records = merged;
+    holidays = mergedHolidays;
     save();
+    saveHolidaysStore();
     render();
-    alert(`${count}件のインポート処理を行いました`);
+    alert(`${count}件のインポート処理を行いました${holidayCount ? `（休みルール ${holidayCount}件）` : ''}`);
   } catch (err) {
     alert('JSON の読み込みに失敗しました: ' + err.message);
   }
@@ -827,6 +833,189 @@ async function readJsonFromClipboard() {
   importFromText(text);
 }
 
+
+// ---------- holidays ----------
+let holidaysEditingId = null; // null = 一覧表示, 'new' = 新規, id = 編集
+
+function openHolidays() {
+  holidaysEditingId = null;
+  renderHolidays();
+  $('holidays-modal').hidden = false;
+}
+
+function renderHolidays() {
+  const listEl = $('holidays-list');
+  listEl.innerHTML = '';
+  for (const rule of holidays) {
+    const li = document.createElement('li');
+    li.className = 'holidays-item';
+    const name = document.createElement('span');
+    name.className = 'holidays-item-name';
+    name.textContent = rule.name || '（名称なし）';
+    const desc = document.createElement('span');
+    desc.className = 'holidays-item-desc';
+    desc.textContent = Holidays.describeRule(rule);
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.textContent = '編集';
+    editBtn.addEventListener('click', () => startHolidayEdit(rule.id));
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'holidays-item-del';
+    delBtn.textContent = '削除';
+    delBtn.addEventListener('click', () => deleteHoliday(rule.id));
+    li.append(name, desc, editBtn, delBtn);
+    listEl.appendChild(li);
+  }
+  const formVisible = holidaysEditingId != null;
+  const empty = holidays.length === 0;
+  $('holidays-quick').hidden = !empty || formVisible;
+  $('holidays-list-wrap').hidden = formVisible || empty;
+  $('holidays-form').hidden = !formVisible;
+  $('holidays-close-row').hidden = formVisible;
+}
+
+function initHolidayFormControls() {
+  const wdWrap = $('hf-weekdays');
+  for (let i = 0; i < 7; i++) {
+    const label = document.createElement('label');
+    label.className = 'hf-weekday';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.value = String(i);
+    cb.id = 'hw-' + i;
+    label.append(cb, document.createTextNode(Holidays.WEEKDAY_LABELS[i]));
+    wdWrap.appendChild(label);
+  }
+  const md = $('hf-md-day');
+  md.add(new Option('月初', 'start'));
+  for (let i = 1; i <= 28; i++) md.add(new Option(`${i}日`, String(i)));
+  md.add(new Option('月末', 'end'));
+  const ym = $('hf-yr-month');
+  for (let i = 1; i <= 12; i++) ym.add(new Option(`${i}月`, String(i)));
+  const yd = $('hf-yr-day');
+  for (let i = 1; i <= 31; i++) yd.add(new Option(`${i}日`, String(i)));
+}
+
+function startHolidayEdit(id) {
+  const rule = holidays.find(h => h.id === id);
+  if (!rule) return;
+  holidaysEditingId = id;
+  fillHolidayForm(rule);
+  renderHolidays();
+  $('hf-name').focus();
+}
+
+function newHoliday() {
+  holidaysEditingId = 'new';
+  fillHolidayForm(null);
+  renderHolidays();
+  $('hf-name').focus();
+}
+
+function fillHolidayForm(rule) {
+  $('hf-name').value = rule?.name || '';
+  $('hf-kind').value = rule?.kind || 'once';
+  $('hf-date').value = rule?.date || '';
+  $('hf-start').value = rule?.start || '';
+  $('hf-end').value = rule?.end || '';
+  $('hf-freq').value = rule?.freq || 'weekly';
+  $('hf-anchor').value = rule?.anchor || todayStr();
+  const days = new Set(rule?.weekdays || []);
+  for (let i = 0; i < 7; i++) $('hw-' + i).checked = days.has(i);
+  $('hf-md-day').value = String(rule?.day ?? 'start');
+  $('hf-yr-month').value = String(rule?.month || 1);
+  $('hf-yr-day').value = String(rule?.day || 1);
+  $('hf-from').value = rule?.from || '';
+  $('hf-to').value = rule?.to || '';
+  $('hf-error').hidden = true;
+  updateHolidayFormFields();
+}
+
+function updateHolidayFormFields() {
+  const kind = $('hf-kind').value;
+  const recurring = ['weekday', 'monthday', 'yearly'].includes(kind);
+  $('hf-once').hidden = kind !== 'once';
+  $('hf-range').hidden = kind !== 'range';
+  $('hf-weekday').hidden = kind !== 'weekday';
+  $('hf-monthday').hidden = kind !== 'monthday';
+  $('hf-yearly').hidden = kind !== 'yearly';
+  $('hf-span').hidden = !recurring;
+  $('hf-anchor-wrap').hidden = !(kind === 'weekday' && $('hf-freq').value === 'biweekly');
+  $('hf-title').textContent = holidaysEditingId === 'new' ? 'ルールを追加' : 'ルールを編集';
+  $('btn-hf-save').textContent = holidaysEditingId === 'new' ? '登録' : '更新';
+}
+
+function saveHolidayForm(e) {
+  if (e) e.preventDefault();
+  const kind = $('hf-kind').value;
+  const raw = {
+    id: holidaysEditingId && holidaysEditingId !== 'new' ? holidaysEditingId : uid(),
+    kind,
+    name: $('hf-name').value,
+  };
+  if (kind === 'once') raw.date = $('hf-date').value;
+  else if (kind === 'range') { raw.start = $('hf-start').value; raw.end = $('hf-end').value; }
+  else if (kind === 'weekday') {
+    raw.weekdays = [...document.querySelectorAll('#hf-weekdays input:checked')].map(cb => Number(cb.value));
+    raw.freq = $('hf-freq').value;
+    raw.anchor = $('hf-anchor').value;
+    raw.from = $('hf-from').value;
+    raw.to = $('hf-to').value;
+  } else if (kind === 'monthday') {
+    raw.day = $('hf-md-day').value;
+    raw.from = $('hf-from').value;
+    raw.to = $('hf-to').value;
+  } else if (kind === 'yearly') {
+    raw.month = $('hf-yr-month').value;
+    raw.day = $('hf-yr-day').value;
+    raw.from = $('hf-from').value;
+    raw.to = $('hf-to').value;
+  }
+  const result = Holidays.validateRule(raw);
+  const err = $('hf-error');
+  if (!result.ok) { err.textContent = result.error; err.hidden = false; return; }
+  err.hidden = true;
+  const idx = holidays.findIndex(h => h.id === result.rule.id);
+  if (idx >= 0) holidays[idx] = result.rule;
+  else holidays.push(result.rule);
+  saveHolidaysStore();
+  holidaysEditingId = null;
+  renderHolidays();
+  renderAggregation();
+}
+
+function deleteHoliday(id) {
+  const rule = holidays.find(h => h.id === id);
+  if (!rule) return;
+  if (!confirm(`休みルール「${rule.name || Holidays.describeRule(rule)}」を削除しますか？`)) return;
+  holidays = holidays.filter(h => h.id !== id);
+  saveHolidaysStore();
+  if (holidaysEditingId === id) holidaysEditingId = null;
+  renderHolidays();
+  renderAggregation();
+}
+
+$('btn-holidays').addEventListener('click', openHolidays);
+$('btn-holidays-new').addEventListener('click', newHoliday);
+$('hf-kind').addEventListener('change', updateHolidayFormFields);
+$('hf-freq').addEventListener('change', updateHolidayFormFields);
+$('holidays-form').addEventListener('submit', saveHolidayForm);
+$('btn-hf-cancel').addEventListener('click', () => { holidaysEditingId = null; renderHolidays(); });
+$('btn-holidays-close').addEventListener('click', () => $('holidays-modal').hidden = true);
+$('holidays-modal').addEventListener('click', e => { if (e.target === $('holidays-modal')) $('holidays-modal').hidden = true; });
+$('btn-holidays-quick-weekend').addEventListener('click', () => {
+  // 既に同じ条件の週末ルールがあれば重複追加しない
+  const exists = holidays.some(h => h.kind === 'weekday' && h.freq === 'weekly'
+    && Array.isArray(h.weekdays) && h.weekdays.length === 2 && h.weekdays.includes(0) && h.weekdays.includes(6));
+  if (exists) { alert('週末（土＋日）のルールは既に登録されています'); return; }
+  const result = Holidays.validateRule({ id: uid(), kind: 'weekday', name: '週末', weekdays: [0, 6], freq: 'weekly' });
+  if (!result.ok) return;
+  holidays.push(result.rule);
+  saveHolidaysStore();
+  renderHolidays();
+  renderAggregation();
+});
 
 // ---------- visual mode actions ----------
 async function visualYank() {
@@ -1023,6 +1212,7 @@ $('btn-clear-data').addEventListener('click', () => {
   if (!confirm('全ての記録と設定を削除しますか？\nこの操作は取り消せません。')) return;
   Store.clearAll(localStorage);
   records = [];
+  holidays = [];
   selectedId = null;
   editing = null;
   lastStep = null;
@@ -1156,6 +1346,15 @@ document.addEventListener('keydown', e => {
     else if (e.key === 'Enter') saveSettings();
     return;
   }
+  if (!$('holidays-modal').hidden) {
+    if (e.key === 'Escape') $('holidays-modal').hidden = true;
+    else if (e.key === 'Enter' && !$('holidays-form').hidden) {
+      // フォーム表示中は Enter を saveHolidayForm に一本化する
+      // （preventDefault でフォームの submit 経路は抑止。ボタン経路と同じ関数）
+      e.preventDefault(); saveHolidayForm();
+    }
+    return;
+  }
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === 'e') { e.preventDefault(); exportJson(); return; }
   if (mod && e.key.toLowerCase() === 'i') { e.preventDefault(); $('file-import').click(); return; }
@@ -1253,6 +1452,7 @@ document.addEventListener('keydown', e => {
   if (key === 's' || key === 'S') { e.preventDefault(); cycleSort(); return; }
   if (key === 'm' || key === 'M') { e.preventDefault(); toggleTheme(); return; }
   if (key === ',') { e.preventDefault(); openSettings(); return; }
+  if (key === 'b' || key === 'B') { e.preventDefault(); openHolidays(); return; }
   if (key === 'e' && !mod) { e.preventDefault(); exportJson(); return; }
   if (key === 'v') { e.preventDefault(); enterVisual('cell'); return; }
   if (key === 'V') { e.preventDefault(); enterVisual('row'); return; }
@@ -1289,3 +1489,4 @@ applyTheme();
 setTableWide(tableWide);
 setView(view);
 render();
+initHolidayFormControls();

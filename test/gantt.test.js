@@ -52,6 +52,24 @@ test('overlapping bars share lanes correctly', () => {
   assert.strictEqual(m.rows[0].heightPx, 2 * 12 + 8);
 });
 
+test('holiday days get off=true rows with 休み in trackTitle', () => {
+  const recs = [rec('2026-12-07', '0900', '1000', { l1: 'a' })];
+  const holidaysByDay = new Map([['2026-12-06', ['冬休み']], ['2026-12-08', []]]);
+  const m = Gantt.buildGanttModel({ start: '2026-12-06', end: '2026-12-08', inRange: recs, range, colorLevel: 'l1', holidaysByDay });
+  assert.strictEqual(m.rows.length, 3);
+  assert.strictEqual(m.rows[0].off, true);
+  assert.match(m.rows[0].trackTitle, /休み（冬休み）/);
+  assert.strictEqual(m.rows[1].off, false);
+  assert.doesNotMatch(m.rows[1].trackTitle, /休み/);
+  assert.strictEqual(m.rows[2].off, true);
+  assert.match(m.rows[2].trackTitle, /未記録 休み$/);
+});
+
+test('rows are not off when holidaysByDay is omitted', () => {
+  const m = Gantt.buildGanttModel({ start: '2026-12-06', end: '2026-12-06', inRange: [rec('2026-12-06', '0900', '1000')], range, colorLevel: 'l1' });
+  assert.strictEqual(m.rows[0].off, false);
+});
+
 test('ganttBars clamps to range and assigns lanes', () => {
   const range = { start: 8 * 60, end: 18 * 60 };
   const bars = Gantt.ganttBars([

@@ -80,6 +80,7 @@
           <option value="l5">L5</option>
         </select>
       </label>
+      <button id="btn-holidays" type="button" title="休みの設定 (b)">休み</button>
       <span id="agg-range"></span>
     </div>
     <div class="agg-hero"><span class="agg-hero-label">合計時間</span><div id="agg-total"></div><div id="agg-avg" class="agg-avg" hidden></div></div>
@@ -127,6 +128,7 @@
       <li><span class="keys"><kbd>s</kbd></span><span class="desc">ソート切替（日付降順→昇順→開始時刻→時間）</span></li>
       <li><span class="keys"><kbd>m</kbd></span><span class="desc">テーマ切替（ダーク/ライト）</span></li>
       <li><span class="keys"><kbd>,</kbd></span><span class="desc">設定モーダルを開く</span></li>
+      <li><span class="keys"><kbd>b</kbd></span><span class="desc">休みの設定モーダルを開く</span></li>
       <li><span class="keys"><kbd>e</kbd></span><span class="desc">JSON エクスポート（Ctrl+E も可）</span></li>
       <li><span class="keys"><kbd>Ctrl</kbd><kbd>I</kbd></span><span class="desc">JSON インポート</span></li>
       <li><span class="keys"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></span><span class="desc">記録ビュー / 集計ビュー（日 / 週 / 月）</span></li>
@@ -167,6 +169,62 @@
   </div>
 </div>
 
+<div id="holidays-modal" hidden>
+  <div class="help-box">
+    <h2>休みの設定</h2>
+    <p class="holidays-intro">休みの日は「合計時間の推移（累計）」の予測から除外されます。記録がある日はその時間が通常どおり加算されます。</p>
+    <div id="holidays-quick" class="holidays-quick" hidden>
+      <p>休みルールが未登録です。未来の土日を含め、すべての未来の日に平均時間が予測として加算されます。</p>
+      <button id="btn-holidays-quick-weekend" type="button">毎週の週末（土＋日）を登録</button>
+    </div>
+    <div id="holidays-list-wrap">
+      <ul id="holidays-list" class="holidays-list"></ul>
+      <button id="btn-holidays-new" type="button">＋ ルールを追加</button>
+    </div>
+    <form id="holidays-form" hidden>
+      <h3 class="settings-sub" id="hf-title">ルールを追加</h3>
+      <div class="settings-fields holidays-fields">
+        <label>名称 <input type="text" id="hf-name" maxlength="40" placeholder="例: 夏休み（任意）"></label>
+        <label>種類
+          <select id="hf-kind">
+            <option value="once">日を指定</option>
+            <option value="range">期間指定</option>
+            <option value="weekday">曜日</option>
+            <option value="monthday">毎月</option>
+            <option value="yearly">毎年</option>
+          </select>
+        </label>
+        <div id="hf-once" class="hf-group"><label>日付 <input type="date" id="hf-date"></label></div>
+        <div id="hf-range" class="hf-group" hidden>
+          <label>開始 <input type="date" id="hf-start"></label>
+          <label>終了 <input type="date" id="hf-end"></label>
+        </div>
+        <div id="hf-weekday" class="hf-group" hidden>
+          <span class="hf-weekdays" id="hf-weekdays"></span>
+          <label>頻度 <select id="hf-freq"><option value="weekly">毎週</option><option value="biweekly">隔週</option></select></label>
+          <label id="hf-anchor-wrap" hidden>基準日 <input type="date" id="hf-anchor"></label>
+        </div>
+        <div id="hf-monthday" class="hf-group" hidden><label>日 <select id="hf-md-day"></select></label></div>
+        <div id="hf-yearly" class="hf-group" hidden>
+          <label>月 <select id="hf-yr-month"></select></label>
+          <label>日 <select id="hf-yr-day"></select></label>
+        </div>
+        <div id="hf-span" class="hf-group" hidden>
+          <label>有効期間（任意） <span class="hf-span-inputs"><input type="date" id="hf-from"> 〜 <input type="date" id="hf-to"></span></label>
+        </div>
+        <p id="hf-error" class="settings-error" hidden></p>
+      </div>
+      <div class="settings-actions">
+        <button type="button" id="btn-hf-cancel">キャンセル</button>
+        <button type="submit" id="btn-hf-save">登録</button>
+      </div>
+    </form>
+    <div class="settings-actions holidays-close-row" id="holidays-close-row">
+      <button id="btn-holidays-close" type="button">閉じる</button>
+    </div>
+  </div>
+</div>
+
 <datalist id="dl-l1"></datalist>
 <datalist id="dl-l2"></datalist>
 <datalist id="dl-l3"></datalist>
@@ -175,6 +233,7 @@
 
 <script src="lib/util.js"></script>
 <script src="lib/time.js"></script>
+<script src="lib/holidays.js"></script>
 <script src="lib/store.js"></script>
 <script src="lib/aggregate.js"></script>
 <script src="lib/edit-flow.js"></script>

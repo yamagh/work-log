@@ -13,21 +13,31 @@ test('cumulative seeds baseline and sums minutes', () => {
   const raw = [{ key: '2026-12-07', label: '12/07', minutes: 60 }, { key: '2026-12-08', label: '12/08', minutes: 30 }];
   const r = Trend.buildTrend({ raw, period: 'week', today: '2026-12-06', avgPerDay: 0, baseline: 100 });
   assert.strictEqual(r.empty, false);
-  // cumulative: 100+60=160, 190 — both svg and notes present; notes: baseline note only (future pred note depends on weekday)
+  // cumulative: 100+60=160, 190 — both svg and notes present; avgPerDay=0 so no prediction notes
   assert.ok(r.svg.includes('trend-svg'));
   assert.ok(r.notes.some(n => n.includes('基準に加算')));
 });
 
-test('future weekday buckets get prediction; weekends do not', () => {
-  // 2026-12-07 is a Monday, 2026-12-12 is a Saturday (check)
-  const d7 = new Date('2026-12-07T00:00:00').getDay();
-  const d12 = new Date('2026-12-12T00:00:00').getDay();
+test('future buckets get prediction — weekends are no longer hardcoded off', () => {
+  // 2026-12-07 is a Monday, 2026-12-12 a Saturday: both get prediction now
   const raw = [{ key: '2026-12-07', label: '12/07', minutes: 0 }, { key: '2026-12-12', label: '12/12', minutes: 0 }];
   const r = Trend.buildTrend({ raw, period: 'week', today: '2026-12-06', avgPerDay: 60, baseline: 0 });
-  const predNote = r.notes.some(n => n.includes('予測'));
-  if (d7 !== 0 && d7 !== 6) assert.ok(predNote);
-  // Saturday must not be predicted: cumulative for the Saturday dot equals previous bucket only
   assert.ok(r.svg.includes('trend-dot-pred'));
+  assert.ok(r.notes.some(n => n.includes('予測')));
+});
+
+test('holiday days are excluded from prediction but keep actual minutes', () => {
+  const raw = [
+    { key: '2026-12-07', label: '12/07', minutes: 0 },
+    { key: '2026-12-08', label: '12/08', minutes: 90 },
+  ];
+  const holidaysByDay = new Map([['2026-12-08', ['夏休み']]]);
+  const r = Trend.buildTrend({ raw, period: 'week', today: '2026-12-06', avgPerDay: 60, baseline: 0, holidaysByDay });
+  // 12/07 (future, not off) → predicted; 12/08 (holiday) → no pred, actual kept
+  assert.strictEqual((r.svg.match(/<circle/g) || []).length, 2); // one dot per bucket
+  assert.ok(r.svg.includes('12/07: 当日 1h 00m（予測 1h 00m を含む） / 累計 1h 00m'));
+  assert.ok(r.svg.includes('12/08: 当日 1h 30m（休み） / 累計 2h 30m'));
+  assert.ok(r.notes.some(n => n.includes('休みの日は除外')));
 });
 
 test('day period: no prediction', () => {
