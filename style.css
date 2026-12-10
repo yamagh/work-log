@@ -417,6 +417,8 @@ kbd {
 #btn-help-close:hover { filter: brightness(1.1); }
 .settings-fields { display: flex; flex-direction: column; gap: 14px; margin: 14px 0 20px; }
 .settings-fields label { display: flex; flex-direction: column; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+#holidays-modal .settings-fields { gap: 18px; }
+#holidays-modal .settings-hint { font-size: 12px; color: var(--muted); }
 #holidays-modal .settings-fields label { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; text-transform: none; }
 .settings-fields input { font-family: var(--font-mono); font-size: 15px; padding: 9px 12px; max-width: 200px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-deep); color: var(--accent-strong); }
 .settings-fields input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -578,10 +580,12 @@ tbody tr.visual-row.selected { background: rgba(59, 130, 246, 0.24); }
   transition: border-color var(--transition), color var(--transition);
 }
 #btn-holidays:hover { border-color: var(--accent); color: var(--accent-strong); }
-#holidays-modal .help-box { max-width: 560px; padding: 0; min-height: 430px; display: flex; flex-direction: column; }
+#holidays-modal .help-box { max-width: 560px; padding: 0; min-height: 0; display: flex; flex-direction: column; }
 #holidays-modal [hidden] { display: none !important; }
 #holidays-modal .help-box > *:not(.holidays-head) { padding-left: 30px; padding-right: 30px; }
 #holidays-modal .help-box > *:last-child { padding-bottom: 26px; }
+#holidays-modal .help-box > #holidays-list-wrap:not([hidden]) { padding-bottom: 26px; }
+#holidays-modal .help-box > .holidays-quick:not([hidden]) { margin-bottom: 26px; }
 #holidays-modal .help-box > #holidays-form:not([hidden]) { padding-bottom: 26px; }
 #holidays-modal .holidays-head {
   position: sticky; top: 0; z-index: 2;
@@ -589,7 +593,7 @@ tbody tr.visual-row.selected { background: rgba(59, 130, 246, 0.24); }
   margin: 0; padding: 20px 30px 12px;
   background: var(--surface-2);
   border-radius: 16px 16px 0 0;
-  box-shadow: 0 1px 0 var(--line);
+  box-shadow: 0 1px 0 var(--line), 0 8px 16px -8px rgba(0, 0, 0, 0.5);
 }
 #holidays-modal .holidays-head h2 {
   margin: 0; padding: 0; background: none; border-radius: 0; position: static;
@@ -602,7 +606,7 @@ tbody tr.visual-row.selected { background: rgba(59, 130, 246, 0.24); }
 }
 #holidays-modal .holidays-x:hover { color: var(--fg); background: var(--surface-3); border-color: var(--line); }
 #holidays-modal .holidays-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.holidays-intro { font-size: 12px; color: var(--muted); margin: 0 0 12px; line-height: 1.6; }
+.holidays-intro { font-size: 12px; color: var(--muted); margin: 8px 0 12px; line-height: 1.6; }
 .holidays-quick { border: 1px dashed var(--line); border-radius: 10px; padding: 12px 14px; margin: 0 0 14px; background: rgba(0, 0, 0, 0.12); }
 .holidays-quick p { font-size: 12px; color: var(--muted); margin: 0 0 10px; line-height: 1.6; }
 .holidays-quick button {
@@ -613,7 +617,6 @@ tbody tr.visual-row.selected { background: rgba(59, 130, 246, 0.24); }
 }
 .holidays-quick button:hover { filter: none; background: rgba(240, 178, 62, 0.22); }
 .holidays-quick-note { font-size: 12px; color: var(--accent-strong); margin: 8px 0 0; }
-.holidays-quick button:hover { filter: brightness(1.1); }
 .holidays-list { list-style: none; padding: 0; margin: 0 0 14px; }
 .holidays-item { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "head actions" "desc actions"; gap: 4px 12px; padding: 11px 8px; margin: 0 -8px; border-bottom: 1px solid var(--line-soft); font-size: 12.5px; transition: background var(--transition); }
 .holidays-item:hover { background: var(--surface-2); }
@@ -621,8 +624,8 @@ tbody tr.visual-row.selected { background: rgba(59, 130, 246, 0.24); }
 .holidays-item-head { grid-area: head; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .holidays-item-name { font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .holidays-item-badge { flex-shrink: 0; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; color: var(--accent-strong); background: var(--accent-soft); border-radius: 999px; padding: 2px 8px; }
-.holidays-item-desc { grid-area: desc; color: var(--muted); font-family: var(--font-mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.holidays-item-actions { grid-area: actions; display: flex; flex-direction: column; gap: 6px; align-self: center; }
+.holidays-item-desc { grid-area: desc; color: var(--muted); font-family: var(--font-mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.holidays-item-actions { grid-area: actions; display: flex; flex-direction: row; gap: 6px; align-self: center; }
 .holidays-item button {
   font: inherit; font-size: 11px; font-weight: 600; padding: 4px 10px; flex-shrink: 0;
   border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--fg); cursor: pointer;
@@ -675,3 +678,16 @@ tbody tr.visual-row.selected { background: rgba(59, 130, 246, 0.24); }
 .hf-kind-chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 #hf-error:focus { outline: none; }
 .holidays-fields { min-height: 150px; }
+
+/* ---------- holidays modal responsive ---------- */
+#holidays-modal .help-box { max-height: calc(100dvh - 40px); }
+@media (max-width: 640px) {
+  #holidays-modal { padding: 12px; }
+  #holidays-modal .help-box { border-radius: 12px; min-height: 0; }
+  #holidays-modal .help-box > *:not(.holidays-head) { padding-left: 20px; padding-right: 20px; }
+  #holidays-modal .holidays-head { padding: 16px 20px 10px; border-radius: 12px 12px 0 0; }
+  #holidays-modal .holidays-head h2 { font-size: 17px; }
+  #holidays-modal .settings-hint { font-size: 12px; }
+  .holidays-item { grid-template-columns: 1fr; grid-template-areas: "head" "desc" "actions"; row-gap: 6px; }
+  .holidays-item-actions { align-self: flex-start; }
+}
