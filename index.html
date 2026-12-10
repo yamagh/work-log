@@ -181,22 +181,26 @@
       <button id="btn-holidays-quick-weekend" type="button">毎週の週末（土＋日）を登録</button>
     </div>
     <div id="holidays-list-wrap">
-      <ul id="holidays-list" class="holidays-list"></ul>
+      <ul id="holidays-list" class="holidays-list" aria-live="polite"></ul>
       <button id="btn-holidays-new" type="button">＋ ルールを追加</button>
     </div>
-    <form id="holidays-form" hidden>
-      <h3 class="settings-sub" id="hf-title">ルールを追加</h3>
+    <form id="holidays-form" hidden novalidate>
+      <div class="holidays-form-head">
+        <h3 class="settings-sub" id="hf-title">ルールを追加</h3>
+        <button type="button" id="btn-hf-back" class="holidays-back">← 一覧に戻る</button>
+      </div>
       <div class="settings-fields holidays-fields">
         <label>名称 <input type="text" id="hf-name" maxlength="40" placeholder="例: 夏休み（任意）"></label>
-        <label>種類
-          <select id="hf-kind">
-            <option value="once">日を指定</option>
-            <option value="range">期間指定</option>
-            <option value="weekday">曜日</option>
-            <option value="monthday">毎月</option>
-            <option value="yearly">毎年</option>
-          </select>
-        </label>
+        <fieldset class="hf-fieldset">
+          <legend>種類</legend>
+          <div class="hf-kind-row" role="radiogroup" aria-label="種類">
+            <label class="hf-kind-chip"><input type="radio" name="hf-kind" value="once" checked><span>日を指定</span></label>
+            <label class="hf-kind-chip"><input type="radio" name="hf-kind" value="range"><span>期間指定</span></label>
+            <label class="hf-kind-chip"><input type="radio" name="hf-kind" value="weekday"><span>曜日</span></label>
+            <label class="hf-kind-chip"><input type="radio" name="hf-kind" value="monthday"><span>毎月</span></label>
+            <label class="hf-kind-chip"><input type="radio" name="hf-kind" value="yearly"><span>毎年</span></label>
+          </div>
+        </fieldset>
         <div id="hf-once" class="hf-group"><label>日付 <input type="date" id="hf-date"></label></div>
         <div id="hf-range" class="hf-group" hidden>
           <label>開始 <input type="date" id="hf-start"></label>
@@ -215,16 +219,13 @@
         <div id="hf-span" class="hf-group" hidden>
           <label>有効期間（任意） <span class="hf-span-inputs"><input type="date" id="hf-from"> 〜 <input type="date" id="hf-to"></span></label>
         </div>
-        <p id="hf-error" class="settings-error" role="alert" hidden></p>
+        <p id="hf-error" class="settings-error" role="alert" tabindex="-1" hidden></p>
       </div>
-      <div class="settings-actions">
-        <button type="button" id="btn-hf-cancel">キャンセル</button>
+      <div class="settings-actions holidays-actions">
+        <button type="button" id="btn-hf-cancel" class="holidays-btn-ghost">キャンセル</button>
         <button type="submit" id="btn-hf-save">登録</button>
       </div>
     </form>
-    <div class="settings-actions holidays-close-row" id="holidays-close-row">
-      <button id="btn-holidays-close" type="button">閉じる</button>
-    </div>
   </div>
 </div>
 

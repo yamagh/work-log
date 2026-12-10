@@ -417,6 +417,7 @@ kbd {
 #btn-help-close:hover { filter: brightness(1.1); }
 .settings-fields { display: flex; flex-direction: column; gap: 14px; margin: 14px 0 20px; }
 .settings-fields label { display: flex; flex-direction: column; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+#holidays-modal .settings-fields label { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; text-transform: none; }
 .settings-fields input { font-family: var(--font-mono); font-size: 15px; padding: 9px 12px; max-width: 200px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-deep); color: var(--accent-strong); }
 .settings-fields input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .settings-hint { font-size: 11px; color: var(--faint); margin: 0; }
@@ -430,6 +431,12 @@ kbd {
 }
 .settings-actions button:hover { border-color: var(--accent); color: var(--accent-strong); }
 .settings-actions #btn-settings-save { background: linear-gradient(140deg, var(--accent-strong), var(--accent)); border-color: transparent; color: #1a1508; font-weight: 700; }
+#holidays-modal .settings-actions.holidays-actions { justify-content: flex-end; flex-wrap: nowrap; gap: 10px; }
+#holidays-modal .holidays-actions button { flex: 0 0 auto; }
+#holidays-modal .holidays-btn-ghost { background: transparent; color: var(--muted); border-color: transparent; }
+#holidays-modal .holidays-btn-ghost:hover { color: var(--fg); border-color: var(--line); background: var(--surface-2); }
+#holidays-modal .holidays-actions #btn-hf-save { background: linear-gradient(140deg, var(--accent-strong), var(--accent)); border-color: transparent; color: #1a1508; font-weight: 700; }
+#holidays-modal .holidays-actions #btn-hf-save:hover { color: #1a1508; filter: brightness(1.1); }
 .settings-actions .settings-danger { color: var(--danger); border-color: var(--danger-border); }
 .settings-actions .settings-danger:hover { border-color: var(--danger); color: var(--danger); }
 .settings-actions #btn-settings-save:hover { color: #1a1508; filter: brightness(1.1); }
@@ -571,7 +578,7 @@ tbody tr.visual-row.selected { background: rgba(59, 130, 246, 0.24); }
   transition: border-color var(--transition), color var(--transition);
 }
 #btn-holidays:hover { border-color: var(--accent); color: var(--accent-strong); }
-#holidays-modal .help-box { max-width: 560px; padding: 0; }
+#holidays-modal .help-box { max-width: 560px; padding: 0; min-height: 430px; display: flex; flex-direction: column; }
 #holidays-modal .help-box > *:not(.holidays-head) { padding-left: 30px; padding-right: 30px; }
 #holidays-modal .help-box > *:last-child { padding-bottom: 26px; }
 #holidays-modal .help-box > #holidays-form:not([hidden]) { padding-bottom: 26px; }
@@ -579,8 +586,9 @@ tbody tr.visual-row.selected { background: rgba(59, 130, 246, 0.24); }
   position: sticky; top: 0; z-index: 2;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   margin: 0; padding: 20px 30px 12px;
-  background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface-2) 75%, transparent);
+  background: var(--surface-2);
   border-radius: 16px 16px 0 0;
+  box-shadow: 0 1px 0 var(--line);
 }
 #holidays-modal .holidays-head h2 {
   margin: 0; padding: 0; background: none; border-radius: 0; position: static;
@@ -593,22 +601,27 @@ tbody tr.visual-row.selected { background: rgba(59, 130, 246, 0.24); }
 }
 #holidays-modal .holidays-x:hover { color: var(--fg); background: var(--surface-3); border-color: var(--line); }
 #holidays-modal .holidays-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.holidays-intro { font-size: 12px; color: var(--muted); margin: 0 0 14px; line-height: 1.6; }
+.holidays-intro { font-size: 12px; color: var(--muted); margin: 0 0 12px; line-height: 1.6; }
 .holidays-quick { border: 1px dashed var(--line); border-radius: 10px; padding: 12px 14px; margin: 0 0 14px; background: rgba(0, 0, 0, 0.12); }
 .holidays-quick p { font-size: 12px; color: var(--muted); margin: 0 0 10px; line-height: 1.6; }
 .holidays-quick button {
-  font: inherit; font-size: 12.5px; font-weight: 700; padding: 8px 14px; width: 100%;
-  border: none; border-radius: 9px; cursor: pointer;
-  background: linear-gradient(140deg, var(--accent-strong), var(--accent)); color: #1a1508;
-  transition: filter var(--transition);
+  font: inherit; font-size: 12px; font-weight: 600; padding: 7px 14px; width: auto;
+  border: 1px solid var(--accent); border-radius: 8px; cursor: pointer;
+  background: var(--accent-soft); color: var(--accent-strong);
+  transition: background var(--transition);
 }
+.holidays-quick button:hover { filter: none; background: rgba(240, 178, 62, 0.22); }
+.holidays-quick-note { font-size: 12px; color: var(--accent-strong); margin: 8px 0 0; }
 .holidays-quick button:hover { filter: brightness(1.1); }
 .holidays-list { list-style: none; padding: 0; margin: 0 0 14px; }
-.holidays-item { display: flex; align-items: center; gap: 10px; padding: 9px 8px; margin: 0 -8px; border-bottom: 1px solid var(--line-soft); font-size: 12.5px; transition: background var(--transition); }
+.holidays-item { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "head actions" "desc actions"; gap: 4px 12px; padding: 11px 8px; margin: 0 -8px; border-bottom: 1px solid var(--line-soft); font-size: 12.5px; transition: background var(--transition); }
 .holidays-item:hover { background: var(--surface-2); }
 .holidays-item:last-child { border-bottom: none; }
-.holidays-item-name { font-weight: 600; color: var(--fg); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.holidays-item-desc { flex: 1; color: var(--muted); font-family: var(--font-mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.holidays-item-head { grid-area: head; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.holidays-item-name { font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.holidays-item-badge { flex-shrink: 0; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; color: var(--accent-strong); background: var(--accent-soft); border-radius: 999px; padding: 2px 8px; }
+.holidays-item-desc { grid-area: desc; color: var(--muted); font-family: var(--font-mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.holidays-item-actions { grid-area: actions; display: flex; flex-direction: column; gap: 6px; align-self: center; }
 .holidays-item button {
   font: inherit; font-size: 11px; font-weight: 600; padding: 4px 10px; flex-shrink: 0;
   border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--fg); cursor: pointer;
@@ -617,6 +630,7 @@ tbody tr.visual-row.selected { background: rgba(59, 130, 246, 0.24); }
 .holidays-item button:hover { border-color: var(--accent); color: var(--accent-strong); }
 .holidays-item .holidays-item-del { color: var(--muted); }
 .holidays-item .holidays-item-del:hover { border-color: var(--danger); color: var(--danger); background: var(--danger-soft); }
+.holidays-item .holidays-item-del.is-confirming { color: var(--danger); border-color: var(--danger); background: var(--danger-soft); font-weight: 700; }
 .holidays-item button:focus-visible, #btn-holidays-new:focus-visible, .holidays-quick button:focus-visible, .holidays-close-row button:focus-visible, .hf-weekday:has(input:focus-visible), #holidays-modal select:focus-visible, #holidays-modal input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #btn-holidays-new {
   font: inherit; font-size: 12.5px; font-weight: 600; padding: 8px 14px; width: 100%;
@@ -628,7 +642,7 @@ tbody tr.visual-row.selected { background: rgba(59, 130, 246, 0.24); }
 .hf-group { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
 .hf-group label { flex: 0 1 auto; }
 .hf-weekdays { display: flex; gap: 6px; flex-wrap: wrap; }
-.hf-weekday { position: relative; display: inline-flex; align-items: center; padding: 6px 11px; flex-direction: row; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-deep); transition: border-color var(--transition), color var(--transition), background var(--transition); }
+#holidays-modal .hf-weekday { position: relative; display: inline-flex; align-items: center; padding: 6px 11px; flex-direction: row; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-deep); transition: border-color var(--transition), color var(--transition), background var(--transition); }
 .hf-weekday:hover { border-color: var(--accent); color: var(--fg); }
 .hf-weekday input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .hf-weekday:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); }
@@ -645,3 +659,18 @@ tbody tr.visual-row.selected { background: rgba(59, 130, 246, 0.24); }
 #holidays-modal .hf-span-inputs input { font-size: 13px; padding: 8px 10px; }
 .hf-span-inputs { display: inline-flex; align-items: center; gap: 6px; }
 .holidays-close-row { margin-top: 4px; }
+.holidays-form-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 4px; }
+.holidays-form-head .settings-sub { margin: 0; }
+.holidays-back { font: inherit; font-size: 12px; font-weight: 600; padding: 6px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; transition: color var(--transition), background var(--transition), border-color var(--transition); }
+.holidays-back:hover { color: var(--fg); background: var(--surface-3); border-color: var(--line); }
+.holidays-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hf-fieldset { border: none; margin: 0; padding: 0; }
+.hf-fieldset legend { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: var(--muted); margin-bottom: 6px; padding: 0; }
+.hf-kind-row { display: flex; flex-wrap: wrap; gap: 6px; }
+#holidays-modal .hf-kind-chip { position: relative; display: inline-flex; flex-direction: row; align-items: center; gap: 0; padding: 7px 13px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em; text-transform: none; color: var(--muted); cursor: pointer; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-deep); transition: border-color var(--transition), color var(--transition), background var(--transition); }
+.hf-kind-chip:hover { border-color: var(--accent); color: var(--fg); }
+.hf-kind-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.hf-kind-chip:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); }
+.hf-kind-chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+#hf-error:focus { outline: none; }
+.holidays-fields { min-height: 150px; }

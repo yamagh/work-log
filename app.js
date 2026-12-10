@@ -876,12 +876,20 @@ function renderHolidays() {
   for (const rule of holidays) {
     const li = document.createElement('li');
     li.className = 'holidays-item';
+    const head = document.createElement('div');
+    head.className = 'holidays-item-head';
     const name = document.createElement('span');
     name.className = 'holidays-item-name';
     name.textContent = rule.name || '（名称なし）';
+    const badge = document.createElement('span');
+    badge.className = 'holidays-item-badge';
+    badge.textContent = Holidays.KIND_LABELS[rule.kind] || rule.kind;
+    head.append(name, badge);
     const desc = document.createElement('span');
     desc.className = 'holidays-item-desc';
     desc.textContent = Holidays.describeRule(rule);
+    const actions = document.createElement('div');
+    actions.className = 'holidays-item-actions';
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
     editBtn.textContent = '編集';
@@ -892,8 +900,9 @@ function renderHolidays() {
     delBtn.className = 'holidays-item-del';
     delBtn.textContent = '削除';
     delBtn.setAttribute('aria-label', `ルール「${truncateLabel(rule.name || Holidays.describeRule(rule))}」を削除`);
-    delBtn.addEventListener('click', () => deleteHoliday(rule.id));
-    li.append(name, desc, editBtn, delBtn);
+    delBtn.addEventListener('click', () => startHolidayDelete(li, rule, delBtn));
+    actions.append(editBtn, delBtn);
+    li.append(head, desc, actions);
     listEl.appendChild(li);
   }
   const formVisible = holidaysEditingId != null;
@@ -901,7 +910,6 @@ function renderHolidays() {
   $('holidays-quick').hidden = !empty || formVisible;
   $('holidays-list-wrap').hidden = formVisible || empty;
   $('holidays-form').hidden = !formVisible;
-  $('holidays-close-row').hidden = formVisible;
 }
 
 function initHolidayFormControls() {
@@ -944,7 +952,9 @@ function newHoliday() {
 
 function fillHolidayForm(rule) {
   $('hf-name').value = rule?.name || '';
-  $('hf-kind').value = rule?.kind || 'once';
+  const kindVal = rule?.kind || 'once';
+  const kindRadio = document.querySelector(`input[name="hf-kind"][value="${kindVal}"]`);
+  if (kindRadio) kindRadio.checked = true;
   $('hf-date').value = rule?.date || '';
   $('hf-start').value = rule?.start || '';
   $('hf-end').value = rule?.end || '';
@@ -961,8 +971,12 @@ function fillHolidayForm(rule) {
   updateHolidayFormFields();
 }
 
+function currentKind() {
+  return document.querySelector('input[name="hf-kind"]:checked')?.value || 'once';
+}
+
 function updateHolidayFormFields() {
-  const kind = $('hf-kind').value;
+  const kind = currentKind();
   const recurring = ['weekday', 'monthday', 'yearly'].includes(kind);
   $('hf-once').hidden = kind !== 'once';
   $('hf-range').hidden = kind !== 'range';
@@ -977,7 +991,7 @@ function updateHolidayFormFields() {
 
 function saveHolidayForm(e) {
   if (e) e.preventDefault();
-  const kind = $('hf-kind').value;
+  const kind = currentKind();
   const raw = {
     id: holidaysEditingId && holidaysEditingId !== 'new' ? holidaysEditingId : uid(),
     kind,
@@ -1003,7 +1017,7 @@ function saveHolidayForm(e) {
   }
   const result = Holidays.validateRule(raw);
   const err = $('hf-error');
-  if (!result.ok) { err.textContent = result.error; err.hidden = false; return; }
+  if (!result.ok) { err.textContent = result.error; err.hidden = false; err.focus(); return; }
   err.hidden = true;
   const idx = holidays.findIndex(h => h.id === result.rule.id);
   if (idx >= 0) holidays[idx] = result.rule;
@@ -1015,9 +1029,6 @@ function saveHolidayForm(e) {
 }
 
 function deleteHoliday(id) {
-  const rule = holidays.find(h => h.id === id);
-  if (!rule) return;
-  if (!confirm(`休みルール「${rule.name || Holidays.describeRule(rule)}」を削除しますか？`)) return;
   holidays = holidays.filter(h => h.id !== id);
   saveHolidaysStore();
   if (holidaysEditingId === id) holidaysEditingId = null;
@@ -1025,20 +1036,46 @@ function deleteHoliday(id) {
   renderAggregation();
 }
 
+function startHolidayDelete(li, rule, delBtn) {
+  if (li.dataset.confirming === '1') {
+    deleteHoliday(rule.id);
+    return;
+  }
+  li.dataset.confirming = '1';
+  delBtn.textContent = '本当に削除';
+  delBtn.classList.add('is-confirming');
+  delBtn.setAttribute('aria-label', `ルール「${truncateLabel(rule.name || Holidays.describeRule(rule))}」を削除（もう一度押すと削除されます）`);
+  setTimeout(() => {
+    if (li.dataset.confirming === '1') {
+      li.dataset.confirming = '';
+      delBtn.textContent = '削除';
+      delBtn.classList.remove('is-confirming');
+    }
+  }, 3500);
+}
+
 $('btn-holidays').addEventListener('click', openHolidays);
 $('btn-holidays-new').addEventListener('click', newHoliday);
-$('hf-kind').addEventListener('change', updateHolidayFormFields);
+document.querySelectorAll('input[name="hf-kind"]').forEach(r => r.addEventListener('change', updateHolidayFormFields));
 $('hf-freq').addEventListener('change', updateHolidayFormFields);
 $('holidays-form').addEventListener('submit', saveHolidayForm);
 $('btn-hf-cancel').addEventListener('click', () => { holidaysEditingId = null; renderHolidays(); });
-$('btn-holidays-close').addEventListener('click', closeHolidaysModal);
+$('btn-hf-back').addEventListener('click', () => { holidaysEditingId = null; renderHolidays(); $('btn-holidays-new').focus(); });
 $('btn-holidays-x').addEventListener('click', closeHolidaysModal);
 $('holidays-modal').addEventListener('click', e => { if (e.target === $('holidays-modal')) closeHolidaysModal(); });
 $('btn-holidays-quick-weekend').addEventListener('click', () => {
   // 既に同じ条件の週末ルールがあれば重複追加しない
   const exists = holidays.some(h => h.kind === 'weekday' && h.freq === 'weekly'
     && Array.isArray(h.weekdays) && h.weekdays.length === 2 && h.weekdays.includes(0) && h.weekdays.includes(6));
-  if (exists) { alert('週末（土＋日）のルールは既に登録されています'); return; }
+  if (exists) {
+    const note = document.createElement('p');
+    note.className = 'holidays-quick-note';
+    note.textContent = '週末（土＋日）のルールは既に登録されています。';
+    const quick = $('holidays-quick');
+    quick.querySelector('.holidays-quick-note')?.remove();
+    quick.appendChild(note);
+    return;
+  }
   const result = Holidays.validateRule({ id: uid(), kind: 'weekday', name: '週末', weekdays: [0, 6], freq: 'weekly' });
   if (!result.ok) return;
   holidays.push(result.rule);
