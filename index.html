@@ -169,9 +169,12 @@
   </div>
 </div>
 
-<div id="holidays-modal" hidden>
+<div id="holidays-modal" hidden role="dialog" aria-modal="true" aria-labelledby="holidays-title">
   <div class="help-box">
-    <h2>休みの設定</h2>
+    <div class="holidays-head">
+      <h2 id="holidays-title">休みの設定</h2>
+      <button id="btn-holidays-x" type="button" class="holidays-x" aria-label="閉じる">×</button>
+    </div>
     <p class="holidays-intro">休みの日は「合計時間の推移（累計）」の予測から除外されます。記録がある日はその時間が通常どおり加算されます。</p>
     <div id="holidays-quick" class="holidays-quick" hidden>
       <p>休みルールが未登録です。未来の土日を含め、すべての未来の日に平均時間が予測として加算されます。</p>
@@ -212,7 +215,7 @@
         <div id="hf-span" class="hf-group" hidden>
           <label>有効期間（任意） <span class="hf-span-inputs"><input type="date" id="hf-from"> 〜 <input type="date" id="hf-to"></span></label>
         </div>
-        <p id="hf-error" class="settings-error" hidden></p>
+        <p id="hf-error" class="settings-error" role="alert" hidden></p>
       </div>
       <div class="settings-actions">
         <button type="button" id="btn-hf-cancel">キャンセル</button>

@@ -837,10 +837,37 @@ async function readJsonFromClipboard() {
 // ---------- holidays ----------
 let holidaysEditingId = null; // null = 一覧表示, 'new' = 新規, id = 編集
 
+let holidaysLastFocus = null;
+const HOLIDAYS_FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+function truncateLabel(s, max = 40) {
+  const t = String(s).trim();
+  return t.length > max ? t.slice(0, max - 1) + '…' : t;
+}
+function openHolidaysModal() {
+  const modal = $('holidays-modal');
+  holidaysLastFocus = document.activeElement;
+  modal.hidden = false;
+  (modal.querySelector('#btn-holidays-x') || modal.querySelector(HOLIDAYS_FOCUSABLE))?.focus();
+}
+function closeHolidaysModal() {
+  $('holidays-modal').hidden = true;
+  if (holidaysLastFocus && document.contains(holidaysLastFocus)) holidaysLastFocus.focus();
+  holidaysLastFocus = null;
+}
+$('holidays-modal').addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const modal = $('holidays-modal');
+  const items = [...modal.querySelectorAll(HOLIDAYS_FOCUSABLE)].filter(el => !el.closest('[hidden]') && el.offsetParent !== null);
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) { last.focus(); e.preventDefault(); }
+  else if (!e.shiftKey && document.activeElement === last) { first.focus(); e.preventDefault(); }
+});
+
 function openHolidays() {
   holidaysEditingId = null;
   renderHolidays();
-  $('holidays-modal').hidden = false;
+  openHolidaysModal();
 }
 
 function renderHolidays() {
@@ -858,11 +885,13 @@ function renderHolidays() {
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
     editBtn.textContent = '編集';
+    editBtn.setAttribute('aria-label', `ルール「${truncateLabel(rule.name || Holidays.describeRule(rule))}」を編集`);
     editBtn.addEventListener('click', () => startHolidayEdit(rule.id));
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'holidays-item-del';
     delBtn.textContent = '削除';
+    delBtn.setAttribute('aria-label', `ルール「${truncateLabel(rule.name || Holidays.describeRule(rule))}」を削除`);
     delBtn.addEventListener('click', () => deleteHoliday(rule.id));
     li.append(name, desc, editBtn, delBtn);
     listEl.appendChild(li);
@@ -1002,8 +1031,9 @@ $('hf-kind').addEventListener('change', updateHolidayFormFields);
 $('hf-freq').addEventListener('change', updateHolidayFormFields);
 $('holidays-form').addEventListener('submit', saveHolidayForm);
 $('btn-hf-cancel').addEventListener('click', () => { holidaysEditingId = null; renderHolidays(); });
-$('btn-holidays-close').addEventListener('click', () => $('holidays-modal').hidden = true);
-$('holidays-modal').addEventListener('click', e => { if (e.target === $('holidays-modal')) $('holidays-modal').hidden = true; });
+$('btn-holidays-close').addEventListener('click', closeHolidaysModal);
+$('btn-holidays-x').addEventListener('click', closeHolidaysModal);
+$('holidays-modal').addEventListener('click', e => { if (e.target === $('holidays-modal')) closeHolidaysModal(); });
 $('btn-holidays-quick-weekend').addEventListener('click', () => {
   // 既に同じ条件の週末ルールがあれば重複追加しない
   const exists = holidays.some(h => h.kind === 'weekday' && h.freq === 'weekly'
@@ -1347,7 +1377,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (!$('holidays-modal').hidden) {
-    if (e.key === 'Escape') $('holidays-modal').hidden = true;
+    if (e.key === 'Escape') closeHolidaysModal();
     else if (e.key === 'Enter' && !$('holidays-form').hidden) {
       // フォーム表示中は Enter を saveHolidayForm に一本化する
       // （preventDefault でフォームの submit 経路は抑止。ボタン経路と同じ関数）
